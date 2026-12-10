@@ -326,6 +326,10 @@ table.grid th,table.grid td{border:1px solid var(--line);padding:4px 8px;text-al
   </div>
 </section>
 
+<section class="sheet help" id="dlg" hidden aria-label="Prüfung" role="dialog" aria-modal="true">
+  <div class="sheet-inner" id="dlgBody"></div>
+</section>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -775,21 +779,30 @@ function mixed(arr,key){ if(!arr||arr.length<2||isNumList(arr)) return arr; cons
 /* ---------- Zustand ---------- */
 const blankT = () => ({a:{},note:{},order:{},z:{},wires:{},x:{},submitted:false});
 const blankW = () => { const w={}; TAB_ORDER.forEach(k=>w[k]=blankT()); return w; };
-let S = { name:"", mode:"ueben", area:AREAS[0].id, tab:TAB_ORDER[0], w:blankW(), p:null, seedU:0, seedP:0, pActive:false };
+/* Prüfung als Selbsttest (Paul, 10.12.2026): p = Antworten der Prüfung, pScope = Reiter der Prüfung, pDone = abgegeben, pAt = Zeitpunkt der Abgabe */
+let S = { name:"", mode:"ueben", area:AREAS[0].id, tab:TAB_ORDER[0], w:blankW(), p:null, seedU:0, seedP:0, pActive:false, pScope:null, pDone:false, pAt:0 };
 try{ const raw=localStorage.getItem(STORE); if(raw){ const d=JSON.parse(raw); if(d && d.w){ S=Object.assign(S,d); const b=blankW(); Object.keys(b).forEach(k=>{ S.w[k]=Object.assign(b[k],S.w[k]||{}); }); Object.keys(S.w).forEach(k=>{ if(!TABS[k]) delete S.w[k]; }); if(S.p){ const c=blankW(); Object.keys(c).forEach(k=>{ S.p[k]=Object.assign(c[k],S.p[k]||{}); }); Object.keys(S.p).forEach(k=>{ if(!TABS[k]) delete S.p[k]; }); } if(!TABS[S.tab]) S.tab=TAB_ORDER[0]; } } }catch(e){}
 if(!S.seedU) S.seedU=newSeed();
+if(S.p){ if(!Array.isArray(S.pScope)) S.pScope=TAB_ORDER.slice(); S.pScope=S.pScope.filter(k=>TABS[k]); if(!S.pScope.length) S.pScope=TAB_ORDER.slice(); }
+if(!S.p || !S.pActive){ S.pActive=false; S.pDone=false; }
 if(S.mode==="pruef" && (!S.pActive || !S.p)) S.mode="ueben";
+if(S.mode==="pruef" && !S.pScope.includes(S.tab)) S.tab=S.pScope[0];
 let teacher=false; try{ teacher = sessionStorage.getItem(STORE+"-t")==="1"; }catch(e){}
 let showSolution=false, checked=false;
 function save(){ try{ localStorage.setItem(STORE, JSON.stringify(S)); }catch(e){} }
 const W_ = () => S.mode==="pruef" ? S.p : S.w;
 const st = () => W_()[S.tab];
-const locked = () => S.mode==="pruef" && st().submitted;
+const scope = () => (Array.isArray(S.pScope) && S.pScope.length) ? S.pScope : TAB_ORDER;   /* Reiter der Prüfung */
+const examDone = () => S.mode==="pruef" && S.pDone;   /* Prüfung abgegeben: Auswertung mit Lösungen, nichts mehr änderbar */
+const examRun = () => S.mode==="pruef" && !S.pDone;
+const locked = () => examDone();
 function changed(){ st().submitted=false; checked=false; save(); render(); }
 let toastT;
 function toast(msg, bad){ const t=$("toast"); t.textContent=msg; t.className="toast show"+(bad?" bad":""); clearTimeout(toastT); toastT=setTimeout(()=>t.className="toast",bad?4200:2200); }
-function revealed(){ const s=st(); return S.mode==="ueben" ? checked : (s.submitted || teacher); }
-function marksVisible(){ const s=st(); return (S.mode==="ueben" && checked) || s.submitted || (teacher && showSolution); }
+function revealed(){ return S.mode==="ueben" ? checked : (S.pDone || teacher); }
+function marksVisible(){ return (S.mode==="ueben" && checked) || examDone() || (teacher && showSolution); }
+/* Lösungen: für die Lehrperson auf Wunsch, für alle in der Auswertung nach der Abgabe */
+function solVisible(){ return (teacher && showSolution) || examDone(); }
 const isOk = (exp, v) => v!==undefined && v!=="" && (Array.isArray(exp) ? exp.includes(v) : exp===v);
 const first = exp => Array.isArray(exp) ? exp[0] : exp;
 /* Zonen mit mehreren gültigen Antworten (exp = Liste): jede Antwort zählt in der Gruppe nur einmal */
@@ -892,7 +905,7 @@ function evalWire(b,s,items,errors){
 
 /* ---------- Fragen-Engine ---------- */
 function renderQuiz(area){
-  const k=S.tab, s=st(), a=s.a, marks=marksVisible(), sol=teacher&&showSolution;
+  const k=S.tab, s=st(), a=s.a, marks=marksVisible(), sol=solVisible();
   let h="";
   blocks(k).forEach(b=>{
     if(b.t==="mc"){
@@ -902,7 +915,7 @@ function renderQuiz(area){
     } else if(b.t==="multi"){
       const cur=a[b.id]||[];
       h+=`<fieldset class="qset"><legend>${b.ue}: ${esc(b.q)}</legend>`+figOf(b)+`<p class="muted" style="margin:0;font-size:.88rem">Mehrere Antworten können richtig sein.</p>`+mixed(b.opts.map(o=>o[0]),b.id).map(x=>b.opts.find(o=>o[0]===x)).map(o=>{ const id=`${b.id}-${o[0]}`, chk=cur.includes(o[0]), should=b.ok.includes(o[0]);
-        const m = marks&&!sol ? (chk ? qMark(should) : `<span class="mark"></span>`) : (sol&&should?`<span class="mark ok">◆</span>`:`<span class="mark"></span>`);
+        const m = marks&&chk ? qMark(should) : (sol&&should?`<span class="mark ok">◆</span>`:`<span class="mark"></span>`);
         return `<label class="multi" for="${id}"><input type="checkbox" data-multi="${b.id}" id="${id}" value="${o[0]}"${chk?" checked":""}><span>${esc(o[1])}</span>${m}</label>`; }).join("")+`</fieldset>`;
     } else if(b.t==="sel"){
       h+=`<fieldset class="qset"><legend>${b.ue}${b.q?": "+esc(b.q):""}</legend>`+figOf(b)+b.rows.map(r=>{ const v=a[r.id]||"", ok=isOk(r.ok,v);
@@ -928,7 +941,7 @@ function renderQuiz(area){
   area.querySelectorAll("input[data-multi]").forEach(c=>c.onchange=()=>{ const id=c.dataset.multi, cur=new Set(a[id]||[]); if(c.checked) cur.add(c.value); else cur.delete(c.value); a[id]=[...cur]; changed(); });
   area.querySelectorAll("select[data-sel]").forEach(x=>x.onchange=()=>{ if(x.value) a[x.dataset.sel]=x.value; else delete a[x.dataset.sel]; changed(); });
   area.querySelectorAll("input[data-calc]").forEach(x=>{ x.oninput=()=>{ const v=x.value.trim(); if(v) a[x.dataset.calc]=v; else delete a[x.dataset.calc]; st().submitted=false; checked=false; save(); };
-    x.addEventListener("input",()=>{ const m=x.parentElement.querySelector(".mark"); if(m){ m.textContent=""; m.className="mark"; } renderSide(); }); });
+    x.addEventListener("input",()=>{ const m=x.parentElement.querySelector(".mark"); if(m){ m.textContent=""; m.className="mark"; } renderSide(); if(examRun()) renderToolbar(); }); });
   area.querySelectorAll("textarea[data-note]").forEach(t=>t.oninput=()=>{ s.note[t.dataset.note]=t.value; save(); });
   area.querySelectorAll("[data-ord]").forEach(btn=>btn.onclick=()=>{ const b=blocks(k).find(x=>x.id===btn.dataset.ord);
     const ord=(s.order[b.id]||b.start).slice(), up=btn.dataset.up!==undefined, p=+(up?btn.dataset.up:btn.dataset.dn), q=up?p-1:p+1;
@@ -963,7 +976,7 @@ function fbRows(ev){
       R.push({cls:"open", sym:"–", text:`${i.ue}: noch nicht bearbeitet`, why:"", pts:`${g.reduce((a,x)=>a+x.got,0)}/${g.reduce((a,x)=>a+x.max,0)}`}); return; }
     const ok=i.got===i.max, pts=`${i.got}/${i.max}`;
     if(ok){ R.push({cls:"ok", sym:"✓", text:i.label, why:"", pts}); return; }
-    const named=LABEL_OK_KINDS.includes(i.kind)||teacher; /* Verdrahtung/Eigenblöcke: Anforderungstexte und Hinweise beschreiben die Lösung – nur für die Lehrperson */
+    const named=LABEL_OK_KINDS.includes(i.kind)||teacher||examDone(); /* Verdrahtung/Eigenblöcke: Anforderungstexte und Hinweise beschreiben die Lösung – nur für die Lehrperson und in der Auswertung nach der Abgabe */
     if(i.open){ R.push({cls:"open", sym:"–", text:named?i.label:`${i.ue}: Anforderung ${i.nr}`, why:"noch offen", pts}); return; }
     R.push({cls:"no", sym:"✗", text:named?i.label:`${i.ue}: Anforderung ${i.nr} noch nicht erfüllt`, why:named?(i.hint||""):"", pts}); });
   return R;
@@ -999,7 +1012,7 @@ function renderSide(){
   if(!revealed()) card.hidden=true;
   else {
     card.hidden=false;
-    $("fbTitle").textContent = S.mode==="pruef" ? "Ergebnis der Abgabe" : (teacher && !checked ? "Live-Bewertung (Lehrperson)" : "Rückmeldung");
+    $("fbTitle").textContent = examDone() ? "Auswertung dieser Übung" : S.mode==="pruef" ? "Live-Bewertung (Lehrperson)" : (teacher && !checked ? "Live-Bewertung (Lehrperson)" : "Rückmeldung");
     const pct=max?Math.round(score/max*100):0;
     let h=`<div class="score"><b>${score} / ${max}</b><span>Punkte · ${pct}%</span></div><div class="bar"><i style="width:${pct}%"></i></div>`;
     if(ev.errors.length||ev.warns.length) h+=`<ul class="fb-list">`+ev.errors.map(x=>`<li class="err"><span class="sym">!</span><span>${esc(x.text)}<span class="why">${esc(x.hint)}</span></span><span class="pts">−1</span></li>`).join("")+
@@ -1008,7 +1021,6 @@ function renderSide(){
     if(score===max && !ev.warns.length) h+=`<p><b>Alles korrekt.</b></p>`;
     $("feedback").innerHTML=h;
   }
-  const cb=$("checkBtn"); if(cb) cb.textContent = S.mode==="pruef" ? "Abgeben" : "Prüfen";
   renderTeacher();
 }
 function renderTeacher(){
@@ -1028,29 +1040,49 @@ function renderTeacher(){
     $("tOut").onclick=()=>{ teacher=false; showSolution=false; try{sessionStorage.removeItem(STORE+"-t");}catch(x){} render(); };
   }
 }
-let clearArm=0, subArm=0, examArm=0;
+let clearArm=0;
+/* ---------- Prüfung als Selbsttest (Paul, 10.12.2026) ----------
+   Ablauf: Umfang wählen → leer, mit neuen Zahlen und zufälliger Fassung lösen → jederzeit «Prüfung abgeben» (auch unvollständig)
+   → Auswertung mit Punkten, ✓/✗ und den richtigen Lösungen. Kein Kennwort nötig. Die Auswertung bleibt bis zur nächsten Prüfung abrufbar. */
+/* Aufgaben eines Reiters (Blöcke mit Bewertung) und davon bearbeitete */
+function tabProgress(k,s){ const ev=evalTab(k,s), bis=[...new Set(ev.items.map(i=>i.bi))]; return {tot:bis.length, done:bis.filter(bi=>!ev.items.find(i=>i.bi===bi).untouched).length}; }
+function examProgress(){ let tot=0, done=0; const per=scope().map(k=>{ const p=tabProgress(k,S.p[k]); tot+=p.tot; done+=p.done; return Object.assign({k},p); }); return {tot,done,per}; }
+function examScore(){ let sc=0, mx=0; scope().forEach(k=>{ const r=scoreTab(k,S.p[k]); sc+=r.score; mx+=r.max; }); return {sc,mx,pct:mx?Math.round(sc/mx*100):0}; }
+/* Aufgaben und Punkte eines Reiters, wie sie in der Prüfung vorkommen (ohne Probierblöcke) – für die Auswahl des Umfangs */
+function tabInfo(k){ let n=0, max=0; TABS[k].blocks.filter(b=>!b.trial&&!(CUSTOM[b.t]&&!CUSTOM[b.t].eval)).forEach(b=>{ const z=[]; try{ evalBlock(b,blankT(),z,[],[]); }catch(e){} if(z.length) n++; z.forEach(i=>max+=i.max); }); return {n,max}; }
+function goTab(k){ S.tab=k; S.area=TABS[k].area; checked=false; zSel={}; wPick=null; if(APP.onTab) APP.onTab(k); save(); render(); window.scrollTo(0,0); }
+function dlg(html){ $("dlgBody").innerHTML=html; $("dlg").hidden=false; $("dlg").scrollTop=0; const f=$("dlgBody").querySelector("button.primary")||$("dlgBody").querySelector("button"); if(f) f.focus(); }
+function dlgClose(){ $("dlg").hidden=true; }
 function renderToolbar(){
   const tb=$("toolbar");
-  if(locked()){ tb.innerHTML=`<span class="muted" style="font-weight:700">Diese Übung ist abgegeben und gesperrt.</span>`; return; }
-  tb.innerHTML=`<button class="btn danger" type="button" id="resetBtn">Übung zurücksetzen</button><button class="btn primary" type="button" id="checkBtn">Prüfen</button>`;
+  if(examDone()){ const r=examScore();
+    tb.innerHTML=`<span style="font-weight:800;flex-basis:100%">Prüfung abgegeben · ${r.sc} / ${r.mx} Punkte (${r.pct} %)</span>
+      <button class="btn" type="button" id="xSheet">Übersicht</button><button class="btn" type="button" id="xNew">Neue Prüfung</button><button class="btn primary" type="button" id="xBack">Zurück zum Üben</button>
+      <span class="hint" style="flex-basis:100%;margin-left:0">Auswertung: ✓ richtig · ✗ falsch · ◆ bzw. «Lösung:» = richtige Antwort</span>`;
+    $("xSheet").onclick=openSheet; $("xNew").onclick=openStart;
+    $("xBack").onclick=()=>{ setMode("ueben"); render(); toast("Modus Üben – Ihre Auswertung bleibt unter «Prüfung» abrufbar"); };
+    return; }
+  const run=examRun(), lab=run?"Antworten dieser Übung löschen":"Übung zurücksetzen";
+  if(run){ const p=examProgress();
+    tb.innerHTML=`<button class="btn danger" type="button" id="resetBtn">${lab}</button><span class="hint">Prüfung läuft · bearbeitet ${p.done} von ${p.tot} Aufgaben</span><button class="btn primary" type="button" id="subBtn">Prüfung abgeben</button>`;
+    $("subBtn").onclick=openSubmit;
+  } else {
+    tb.innerHTML=`<button class="btn danger" type="button" id="resetBtn">${lab}</button><button class="btn primary" type="button" id="checkBtn">Prüfen</button>`;
+    $("checkBtn").onclick=()=>{ checked=true; render();
+      if(window.matchMedia("(max-width:980px)").matches) $("fbCard").scrollIntoView({behavior:"smooth",block:"start"}); };
+  }
   $("resetBtn").onclick=()=>{ const b=$("resetBtn");
-    if(Date.now()-clearArm>3000){ clearArm=Date.now(); b.textContent="Wirklich zurücksetzen?"; setTimeout(()=>{ if($("resetBtn")) $("resetBtn").textContent="Übung zurücksetzen"; },3000); return; }
-    clearArm=0; W_()[S.tab]=blankT(); zSel={}; wPick=null; changed(); toast("Übung zurückgesetzt"); };
-  $("checkBtn").onclick=()=>{
-    if(S.mode==="pruef"){ const b=$("checkBtn");
-      if(Date.now()-subArm>4000){ subArm=Date.now(); b.textContent="Wirklich abgeben? Danach gesperrt"; setTimeout(()=>{ if($("checkBtn")&&!locked()) $("checkBtn").textContent="Abgeben"; },4000); return; }
-      subArm=0; st().submitted=true; save(); toast("Abgegeben – die Übung ist jetzt gesperrt"); }
-    checked=true; render();
-    if(window.matchMedia("(max-width:980px)").matches) $("fbCard").scrollIntoView({behavior:"smooth",block:"start"});
-  };
+    if(Date.now()-clearArm>3000){ clearArm=Date.now(); b.textContent=run?"Wirklich löschen?":"Wirklich zurücksetzen?"; setTimeout(()=>{ if($("resetBtn")) $("resetBtn").textContent=lab; },3000); return; }
+    clearArm=0; W_()[S.tab]=blankT(); zSel={}; wPick=null; changed(); toast(run?"Antworten dieser Übung gelöscht":"Übung zurückgesetzt"); };
 }
+const inScope = k => S.mode!=="pruef" || scope().includes(k);
 function buildHeader(){
-  const a=$("areaSeg"); a.innerHTML=""; a.hidden=AREAS.length<2;
-  AREAS.forEach(x=>{ const b=document.createElement("button"); b.type="button"; b.textContent=x.name; b.setAttribute("aria-pressed",String(S.area===x.id));
-    b.onclick=()=>{ S.area=x.id; if(TABS[S.tab].area!==x.id) S.tab=TAB_ORDER.find(k=>TABS[k].area===x.id); checked=false; zSel={}; wPick=null; save(); render(); };
+  const a=$("areaSeg"), areas=AREAS.filter(x=>TAB_ORDER.some(k=>TABS[k].area===x.id&&inScope(k))); a.innerHTML=""; a.hidden=areas.length<2;
+  areas.forEach(x=>{ const b=document.createElement("button"); b.type="button"; b.textContent=x.name; b.setAttribute("aria-pressed",String(S.area===x.id));
+    b.onclick=()=>{ S.area=x.id; if(TABS[S.tab].area!==x.id) S.tab=TAB_ORDER.find(k=>TABS[k].area===x.id&&inScope(k)); checked=false; zSel={}; wPick=null; save(); render(); };
     a.appendChild(b); });
   const t=$("tabs"); t.innerHTML="";
-  TAB_ORDER.filter(k=>TABS[k].area===S.area).forEach(k=>{
+  TAB_ORDER.filter(k=>TABS[k].area===S.area&&inScope(k)).forEach(k=>{
     const b=document.createElement("button"); b.type="button"; b.setAttribute("role","tab"); b.setAttribute("aria-selected",String(S.tab===k));
     b.innerHTML=`${TABS[k].tab}<small>${TABS[k].short}</small>`;
     b.onclick=()=>{ S.tab=k; checked=false; zSel={}; wPick=null; if(APP.onTab) APP.onTab(k); save(); render(); window.scrollTo(0,0); };
@@ -1061,21 +1093,64 @@ function render(){
   const T=TABS[S.tab];
   $("taskCard").innerHTML=`<div class="eyebrow">${esc(T.eyebrow||"")}</div><h2>${esc(T.title)}</h2>`+T.task;
   $("facts").innerHTML=T.facts.map(f=>`<li>${f}</li>`).join("");
-  $("factsBox").hidden = S.mode==="pruef" && !teacher;   /* «Wissen kompakt» enthält Lösungen → in der Prüfung ausblenden */
+  $("factsBox").parentElement.hidden = examRun() && !teacher;   /* «Wissen kompakt» enthält Lösungen → während der Prüfung ausblenden, in der Auswertung wieder zeigen */
   renderQuiz($("workArea"));
   renderSide();
 }
 function setMode(m){ S.mode=m; checked=false; zSel={}; wPick=null; save();
   $("mUeben").setAttribute("aria-pressed",String(m==="ueben")); $("mPruef").setAttribute("aria-pressed",String(m==="pruef")); }
-/* Prüfung: eigener, leerer Stand mit neuen Zahlen und neuer Reihenfolge. Zurück zum Üben nur mit Kennwort der Lehrperson. */
-function startExam(){ S.p=blankW(); S.seedP=newSeed(); S.pActive=true; setMode("pruef"); render(); toast("Prüfung gestartet: leere Aufgaben mit neuen Zahlen"); }
+/* Prüfung: eigener, leerer Stand mit neuen Zahlen, neuer Reihenfolge und zufälliger Fassung */
+function startExam(tabs){ S.p=blankW(); S.seedP=newSeed(); S.pActive=true; S.pDone=false; S.pAt=0; S.pScope=tabs.slice(); S.tab=tabs[0]; S.area=TABS[tabs[0]].area;
+  setMode("pruef"); render(); window.scrollTo(0,0); toast("Prüfung gestartet: leere Aufgaben mit neuen Zahlen"); }
+function openStart(){
+  const opts=[{id:"all", name:"Ganze Werkstatt", tabs:TAB_ORDER.slice()}].concat(AREAS.length>1?AREAS.map(x=>({id:x.id, name:"Bereich «"+x.name+"»", tabs:TAB_ORDER.filter(k=>TABS[k].area===x.id)})):[]);
+  const sum=tabs=>tabs.reduce((o,k)=>{ const i=tabInfo(k); o.n+=i.n; o.max+=i.max; return o; },{n:0,max:0});
+  let h=`<div class="eyebrow">${esc(APP.title)}</div><h1>Prüfung starten</h1>
+    <p>Die Prüfung ist ein <b>Selbsttest</b>: Sie lösen die Aufgaben einmal am Stück und studieren danach selber Ihre Auswertung.</p>
+    <ul><li>Sie beginnen leer, mit neuen Zahlen und teilweise anders gestellten Fragen.</li>
+      <li>«Wissen kompakt» und «Prüfen» gibt es während der Prüfung nicht.</li>
+      <li>Sie können jederzeit auf <b>«Prüfung abgeben»</b> tippen – auch wenn noch nicht alles gelöst ist. Offene Aufgaben ergeben 0 Punkte.</li>
+      <li>Erst nach der Abgabe sehen Sie die Auswertung: Punkte, Ihre Antworten mit ✓ und ✗ und die richtigen Lösungen.</li></ul>
+    <h2>Umfang wählen</h2>`;
+  h+=opts.map((o,i)=>{ const x=sum(o.tabs); return `<label class="mc" for="ps-${o.id}" style="grid-template-columns:auto minmax(0,1fr)"><input type="radio" name="pScope" id="ps-${o.id}" value="${o.id}"${i===0?" checked":""}><span><b>${esc(o.name)}</b> – ${x.n} Aufgaben, ${x.max} Punkte<br><span class="muted" style="font-size:.86rem">${o.tabs.map(k=>esc(TABS[k].tab+" "+TABS[k].short)).join(" · ")}</span></span></label>`; }).join("");
+  if(S.pActive && S.p) h+=`<p class="muted" style="font-size:.9rem">${S.pDone?"Ihre letzte Auswertung":"Ihre angefangene Prüfung"} wird dabei ersetzt.</p>`;
+  h+=`<div class="sheet-actions" style="margin-top:16px"><button class="btn" type="button" id="dNo">Abbrechen</button><button class="btn primary" type="button" id="dGo">Prüfung starten</button></div>`;
+  dlg(h);
+  $("dNo").onclick=dlgClose;
+  $("dGo").onclick=()=>{ const v=(document.querySelector('input[name="pScope"]:checked')||{}).value||"all"; dlgClose(); startExam(opts.find(o=>o.id===v).tabs); };
+}
+function openSubmit(){
+  const p=examProgress(), open=p.tot-p.done;
+  let h=`<div class="eyebrow">${esc(APP.title)} · Prüfung</div><h1>Prüfung abgeben?</h1>
+    <p>Bearbeitet: <b>${p.done} von ${p.tot} Aufgaben</b>. ${open?`Noch offen: <b>${open}</b> – offene Aufgaben ergeben 0 Punkte.`:"Alle Aufgaben sind bearbeitet."}</p>
+    <div class="tbl"><table><tbody>`+p.per.map(x=>`<tr><td>${esc(TABS[x.k].tab+" · "+TABS[x.k].title)}</td><td style="text-align:right;white-space:nowrap">${x.done} / ${x.tot}</td><td style="width:1%">${x.done<x.tot?`<button class="btn" type="button" data-go="${x.k}">öffnen</button>`:`<span style="color:var(--ok);font-weight:800">✓</span>`}</td></tr>`).join("")+`</tbody></table></div>
+    <p>Nach der Abgabe können Sie nichts mehr ändern. Sie sehen dann Ihre Punkte, Ihre Antworten mit ✓ und ✗ und die richtigen Lösungen.</p>
+    <div class="sheet-actions" style="margin-top:12px"><button class="btn" type="button" id="dNo">Weiter bearbeiten</button><button class="btn primary" type="button" id="dGo">Jetzt abgeben</button></div>`;
+  dlg(h);
+  $("dNo").onclick=dlgClose;
+  $("dlgBody").querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{ dlgClose(); goTab(b.dataset.go); });
+  $("dGo").onclick=()=>{ S.pDone=true; S.pAt=Date.now(); checked=false; zSel={}; wPick=null; save(); dlgClose(); render(); openSheet(); toast("Prüfung abgegeben – hier Ihre Auswertung"); };
+}
+function openLeave(){
+  const p=examProgress();
+  dlg(`<div class="eyebrow">${esc(APP.title)} · Prüfung</div><h1>Die Prüfung läuft</h1>
+    <p>Bearbeitet: <b>${p.done} von ${p.tot} Aufgaben</b>. Was möchten Sie tun?</p>
+    <div class="sheet-actions" style="flex-direction:column;align-items:stretch;max-width:420px">
+      <button class="btn primary" type="button" id="dNo">Weiter mit der Prüfung</button>
+      <button class="btn" type="button" id="dSub">Prüfung abgeben und Auswertung ansehen</button>
+      <button class="btn danger" type="button" id="dDrop">Prüfung verwerfen und zurück zum Üben</button></div>
+    <p class="muted" style="font-size:.88rem">Beim Verwerfen gehen Ihre Prüfungsantworten verloren. Ihre Antworten im Modus Üben bleiben erhalten.</p>`);
+  $("dNo").onclick=dlgClose; $("dSub").onclick=()=>{ dlgClose(); openSubmit(); };
+  let arm=0; $("dDrop").onclick=()=>{ if(Date.now()-arm>3000){ arm=Date.now(); $("dDrop").textContent="Wirklich verwerfen? Nochmals tippen"; return; }
+    S.p=null; S.pActive=false; S.pDone=false; S.pAt=0; S.pScope=null; dlgClose(); setMode("ueben"); render(); toast("Prüfung verworfen – Modus Üben"); };
+}
 $("mUeben").onclick=()=>{ if(S.mode!=="pruef") return;
-  if(!teacher){ toast("Die Prüfung läuft. Zurück zum Üben nur mit dem Kennwort der Lehrperson (unten «Lehrperson»).",true); return; }
-  S.pActive=false; setMode("ueben"); render(); toast("Prüfung beendet – Modus Üben"); };
+  if(examRun()){ openLeave(); return; }
+  setMode("ueben"); render(); toast("Modus Üben – Ihre Auswertung bleibt unter «Prüfung» abrufbar"); };
 $("mPruef").onclick=()=>{ if(S.mode==="pruef") return;
-  if(Date.now()-examArm>4000){ examArm=Date.now(); toast("Prüfung starten? Nochmals auf «Prüfung» tippen. Sie beginnen leer, mit neuen Zahlen; zurück zum Üben nur mit der Lehrperson."); return; }
-  examArm=0; startExam(); };
-$("studentName").value=S.name||"";
+  if(S.pActive && S.p){ if(!scope().includes(S.tab)){ S.tab=scope()[0]; S.area=TABS[S.tab].area; }
+    setMode("pruef"); render(); window.scrollTo(0,0); toast(S.pDone?"Auswertung Ihrer letzten Prüfung":"Prüfung fortgesetzt"); return; }
+  openStart(); };$("studentName").value=S.name||"";
 $("studentName").addEventListener("input",e=>{ S.name=e.target.value; save(); });
 $("brandT").textContent=APP.title; $("brandS").textContent=APP.sub;
 
@@ -1087,34 +1162,44 @@ function detailLines(k,s){
     if(CUSTOM[b.t]&&CUSTOM[b.t].detail) CUSTOM[b.t].detail(b,s).forEach(x=>L.push(x)); });
   return L;
 }
+/* Ergebnisblatt: im Üben alle Reiter; in der Prüfung nur der gewählte Umfang, Punkte erst nach der Abgabe */
+const sheetTabs = () => S.mode==="pruef" ? scope() : TAB_ORDER;
+function modeText(){ if(S.mode!=="pruef") return "Üben";
+  return S.pDone ? "Prüfung (Selbsttest), abgegeben am "+new Date(S.pAt).toLocaleString("de-CH",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}) : "Prüfung (läuft, noch nicht abgegeben)"; }
+const NOT_YET = "Die Prüfung ist noch nicht abgegeben. Die Auswertung erscheint erst nach der Abgabe («Prüfung abgeben»).";
 function sheetText(){
   const d=new Date().toLocaleDateString("de-CH");
-  let t=`${APP.title.toUpperCase()} – Ergebnisblatt\nName: ${S.name||"–"}   Datum: ${d}   Modus: ${S.mode==="pruef"?"Prüfung":"Üben"}\n`, tot=0, mx=0;
-  TAB_ORDER.forEach(k=>{ const s=W_()[k], r=scoreTab(k,s); tot+=r.score; mx+=r.max;
-    if(S.mode==="pruef" && !s.submitted){ t+=`\n${TABS[k].tab} · ${TABS[k].title} – noch nicht abgegeben (0/${r.max})\n`; tot-=r.score; return; }
+  let t=`${APP.title.toUpperCase()} – Ergebnisblatt\nName: ${S.name||"–"}   Datum: ${d}   Modus: ${modeText()}\n`, tot=0, mx=0;
+  if(examRun()) return t+`\n${NOT_YET}\n`;
+  sheetTabs().forEach(k=>{ const s=W_()[k], r=scoreTab(k,s); tot+=r.score; mx+=r.max;
     t+=`\n${TABS[k].tab} · ${TABS[k].title} – ${r.score}/${r.max} Punkte\n`;
     fbRows(r.ev).forEach(i=>{ t+=`  ${i.sym} ${i.text} (${i.pts})\n`; });
     r.ev.errors.forEach(e=>{ t+=`  ! ${e.text}\n`; });
     detailLines(k,s).forEach(l=>{ t+=`  - ${l}\n`; }); });
-  t+=`\nTotal: ${tot}/${mx} Punkte\n`;
+  t+=`\nTotal: ${tot}/${mx} Punkte${mx?` (${Math.round(tot/mx*100)} %)`:""}\n`;
   return t;
 }
 function openSheet(){
   const d=new Date().toLocaleDateString("de-CH");
-  let h=`<div class="eyebrow">${esc(APP.eyebrow)}</div><h1>${esc(APP.title)} – Ergebnisblatt</h1>
-    <p class="muted">Name: <b style="color:var(--ink)">${esc(S.name||"–")}</b> · Datum: ${d} · Modus: ${S.mode==="pruef"?"Prüfung":"Üben"}</p>`;
-  let tot=0, mx=0;
-  TAB_ORDER.forEach(k=>{ const s=W_()[k], r=scoreTab(k,s); tot+=r.score; mx+=r.max; const dl=detailLines(k,s);
-    if(S.mode==="pruef" && !s.submitted){ tot-=r.score; h+=`<h2><span>${TABS[k].tab} · ${esc(TABS[k].title)}</span><span>0 / ${r.max}</span></h2><p class="muted">Noch nicht abgegeben.</p>`; return; }
-    h+=`<h2><span>${TABS[k].tab} · ${esc(TABS[k].title)}</span><span>${r.score} / ${r.max}</span></h2><div class="tbl"><table><tbody>`+
-      fbRows(r.ev).map(i=>`<tr><td>${esc(i.text)}</td><td style="text-align:right;font-variant-numeric:tabular-nums">${i.pts}</td><td style="color:var(${i.cls==="ok"?"--ok":i.cls==="no"?"--bad":"--muted"});font-weight:800;width:24px">${i.sym}</td></tr>`).join("")+`</tbody></table></div>`;
-    if(r.ev.errors.length) h+=`<ul>`+r.ev.errors.map(e=>`<li style="color:var(--bad)">${esc(e.text)} (−1)</li>`).join("")+`</ul>`;
-    if(dl.length) h+=`<p class="muted" style="font-size:.88rem">`+dl.map(esc).join("<br>")+`</p>`; });
-  h+=`<h2><span>Total</span><span>${tot} / ${mx}</span></h2>`;
+  let h=`<div class="eyebrow">${esc(APP.eyebrow)}</div><h1>${esc(APP.title)} – ${examDone()?"Auswertung der Prüfung":"Ergebnisblatt"}</h1>
+    <p class="muted">Name: <b style="color:var(--ink)">${esc(S.name||"–")}</b> · Datum: ${d} · Modus: ${esc(modeText())}</p>`;
+  if(examRun()){ h+=`<p><b>${NOT_YET}</b></p>`; }
+  else {
+    let tot=0, mx=0, body="";
+    sheetTabs().forEach(k=>{ const s=W_()[k], r=scoreTab(k,s); tot+=r.score; mx+=r.max; const dl=detailLines(k,s);
+      body+=`<h2><span>${TABS[k].tab} · ${esc(TABS[k].title)}</span><span>${examDone()?`<button class="btn" type="button" data-go="${k}" style="font-size:.8rem;padding:2px 10px;margin-right:8px">Übung mit Lösungen ansehen</button>`:""}${r.score} / ${r.max}</span></h2><div class="tbl"><table><tbody>`+
+        fbRows(r.ev).map(i=>`<tr><td>${esc(i.text)}${i.why&&examDone()?`<br><span class="muted" style="font-size:.85rem">${esc(i.why)}</span>`:""}</td><td style="text-align:right;font-variant-numeric:tabular-nums">${i.pts}</td><td style="color:var(${i.cls==="ok"?"--ok":i.cls==="no"?"--bad":"--muted"});font-weight:800;width:24px">${i.sym}</td></tr>`).join("")+`</tbody></table></div>`;
+      if(r.ev.errors.length) body+=`<ul>`+r.ev.errors.map(e=>`<li style="color:var(--bad)">${esc(e.text)} (−1)</li>`).join("")+`</ul>`;
+      if(dl.length) body+=`<p class="muted" style="font-size:.88rem">`+dl.map(esc).join("<br>")+`</p>`; });
+    const pct=mx?Math.round(tot/mx*100):0;
+    if(examDone()) h+=`<div class="score" style="margin-top:8px"><b>${tot} / ${mx}</b><span>Punkte · ${pct} %</span></div><div class="bar"><i style="width:${pct}%"></i></div>
+      <p>Studieren Sie Ihre Auswertung: Tippen Sie bei einer Übung auf «Übung mit Lösungen ansehen». Dort sehen Sie Ihre Antworten mit ✓ und ✗ und die richtigen Lösungen.</p>`;
+    h+=body+`<h2><span>Total</span><span>${tot} / ${mx}${mx?` (${pct} %)`:""}</span></h2>`;
+  }
   h+=`<p class="muted" style="font-size:.85rem">Text zum Kopieren (z. B. für Teams oder Moodle):</p><textarea id="sheetText" readonly aria-label="Ergebnis als Text">${esc(sheetText())}</textarea>`;
   $("sheetBody").innerHTML=h; $("sheet").hidden=false; window.scrollTo(0,0);
-}
-$("openSheet").onclick=openSheet;
+  $("sheetBody").querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{ $("sheet").hidden=true; goTab(b.dataset.go); });
+}$("openSheet").onclick=openSheet;
 $("closeSheet").onclick=()=>{ $("sheet").hidden=true; };
 let isTop=false; try{ isTop = window.top===window.self; }catch(e){}
 $("printSheet").hidden=!isTop;
@@ -1138,7 +1223,7 @@ const HELP_BLOCK = {
 function openHelp(firstTime){
   const T=TABS[S.tab], kinds=[...new Set(blocks(S.tab).map(b=>b.t))];
   let steps=(T.help||[]).slice(); kinds.forEach(t=>{ const x=HELP_BLOCK[t]||(CUSTOM[t]&&CUSTOM[t].help); if(x) steps.push(x); });
-  steps.push("Tippen Sie auf <b>Prüfen</b>. Rechts (auf dem Smartphone unten) sehen Sie Punkte und Hinweise.");
+  steps.push(S.mode==="pruef" ? (S.pDone ? "Die Prüfung ist abgegeben: Sie sehen Ihre Antworten mit ✓ und ✗ und die richtigen Lösungen (◆ bzw. «Lösung:»). Rechts steht die Auswertung dieser Übung." : "Wenn Sie fertig sind – oder nicht mehr weiterkommen –, tippen Sie auf <b>Prüfung abgeben</b>. Erst danach sehen Sie die Auswertung.") : "Tippen Sie auf <b>Prüfen</b>. Rechts (auf dem Smartphone unten) sehen Sie Punkte und Hinweise.");
   let h=`<div class="eyebrow">${esc(APP.title)} · Anleitung</div><h1>${firstTime?"Willkommen in der "+esc(APP.title):"So bedienen Sie diese Übung"}</h1>`;
   if(firstTime) h+=`<p>${APP.intro} Lesen Sie kurz die Grundlagen unten. Diese Anleitung öffnen Sie jederzeit wieder mit <b>? Anleitung</b> oben.</p>`;
   h+=`<p class="muted">Aktuell geöffnet: <b style="color:var(--ink)">${esc(T.tab+" · "+T.title)}</b></p><h2>${esc(T.short)}</h2><ol>${steps.map(x=>`<li>${x}</li>`).join("")}</ol>`;
@@ -1147,12 +1232,15 @@ function openHelp(firstTime){
   <details><summary>Kopfzeile</summary><ol>
     ${AREAS.length>1?`<li><b>Bereich</b> wählen: ${AREAS.map(x=>esc(x.name)).join(", ")}.</li>`:""}
     <li><b>Reiter</b> wählen: die Übung.</li>
-    <li><b>Modus</b>: «Üben» oder «Prüfung» (gibt Ihre Lehrperson vor). Die Prüfung beginnt leer, mit neuen Zahlen und neuer Reihenfolge. Zurück zum Üben geht nur mit der Lehrperson.</li>
+    <li><b>Modus</b>: «Üben» oder «Prüfung». Zuerst üben Sie, danach machen Sie einmal die Prüfung als Selbsttest.</li>
     <li><b>Name</b>: Tragen Sie Vor- und Nachnamen ein.</li>
     <li><b>? Anleitung</b>: diese Hilfe. <b>Ergebnisblatt</b>: alle Resultate für die Abgabe.</li></ol></details>
   <details><summary>Prüfen, Üben und Prüfung</summary><ul>
     <li>Im Modus <b>Üben</b> zeigt «Prüfen» Ihre Punkte und bei Ihren Antworten ✓ oder ✗. Unbeantwortete Fragen bleiben ohne Zeichen. Verbessern Sie und prüfen Sie so oft Sie möchten.</li>
-    <li>Im Modus <b>Prüfung</b> heisst der Knopf «Abgeben» (zweimal tippen). Danach ist die Übung gesperrt und die Bewertung erscheint.</li>
+    <li>Im Modus <b>Prüfung</b> wählen Sie zuerst den Umfang (ganze Werkstatt oder ein Bereich). Sie beginnen leer, mit neuen Zahlen und teilweise anders gestellten Fragen. «Wissen kompakt» und «Prüfen» gibt es während der Prüfung nicht.</li>
+    <li>Mit <b>«Prüfung abgeben»</b> beenden Sie die Prüfung – auch wenn noch nicht alles gelöst ist. Offene Aufgaben ergeben 0 Punkte.</li>
+    <li>Nach der Abgabe sehen Sie die <b>Auswertung</b>: Punkte je Übung, Ihre Antworten mit ✓ und ✗ und die richtigen Lösungen. Studieren Sie sie in Ruhe. Mit «Zurück zum Üben» üben Sie weiter, mit «Neue Prüfung» beginnen Sie eine neue Prüfung.</li>
+    <li>Ein Kennwort ist dafür nicht nötig.</li>
     <li>Fachliche Fehler (rot markiert) kosten je einen Punkt.</li>
     <li>«Übung zurücksetzen» innert 3 Sekunden zweimal antippen, um neu zu beginnen.</li></ul></details>
   <details><summary>Abgabe mit dem Ergebnisblatt</summary><ol>
@@ -1168,7 +1256,7 @@ function openHelp(firstTime){
 }
 $("openHelp").onclick=()=>openHelp(false);
 $("closeHelp").onclick=()=>{ $("help").hidden=true; $("openHelp").focus(); };
-document.addEventListener("keydown",e=>{ if(e.key==="Escape" && !$("help").hidden){ $("help").hidden=true; } });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ if(!$("dlg").hidden) dlgClose(); else if(!$("help").hidden) $("help").hidden=true; } });
 try{ if(!localStorage.getItem(STORE+"-help")){ localStorage.setItem(STORE+"-help","1"); setTimeout(()=>openHelp(true),50); } }catch(e){}
 
 /* ---------- Start ---------- */

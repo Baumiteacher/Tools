@@ -67,6 +67,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 main{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;max-width:1500px;margin:0 auto;
   padding-block:18px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 @media (max-width:980px){main{grid-template-columns:minmax(0,1fr)} .top{position:static}}
+.exambar{width:calc(100% - 32px);max-width:1468px;box-sizing:border-box;margin:12px auto 0;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;background:var(--paper);border:1px solid var(--line);border-radius:var(--r)}
 .stage-card{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);min-width:0;display:flex;flex-direction:column}
 .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}
 .toolbar .hint{font-size:.85rem;color:var(--muted);margin-left:auto}
@@ -320,6 +321,8 @@ table.ctab td:first-child{font-weight:700;font-variant-numeric:tabular-nums;widt
   </div>
 </header>
 
+<div class="exambar" id="examBar" hidden></div>
+
 <main id="labView">
   <section class="stage-card" aria-label="Arbeitsfläche">
     <div class="toolbar">
@@ -405,6 +408,10 @@ table.ctab td:first-child{font-weight:700;font-variant-numeric:tabular-nums;widt
     </div>
     <div id="helpBody"></div>
   </div>
+</section>
+
+<section class="sheet help" id="dlg" hidden aria-label="Prüfung" role="dialog" aria-modal="true">
+  <div class="sheet-inner" id="dlgBody"></div>
 </section>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -544,7 +551,13 @@ const blankWork = () => ({ w0:{ans:{},submitted:false}, w1:{ans:{},submitted:fal
   g8:{items:[],cables:[],submitted:false}, g11:{items:[],cables:[],submitted:false},
   wl1:{mc13:{},mc14:{},ap:null,rep:null,cab:true,view:"router",submitted:false}, wl2:{c:{},submitted:false},
   f21:{slots:{},submitted:false}, f22:{ran:{},ip:"",gw:"",res:"",useLab:false,submitted:false} });
-let S = { name:"", mode:"ueben", scene:"b", sc:{a:blank(), b:blank(), c:blank()}, app:"lab", wtab:"w0", stab:"s6", ptab:"g8", ltab:"wl1", ttab:"f21", work:blankWork(), bak:null, seedU:0, seedP:0, pActive:false };
+let S = { name:"", mode:"ueben", scene:"b", sc:{a:blank(), b:blank(), c:blank()}, app:"lab", wtab:"w0", stab:"s6", ptab:"g8", ltab:"wl1", ttab:"f21", work:blankWork(), bak:null, pW:null, seedU:0, seedP:0, pActive:false, pScope:null, pDone:false, pAt:0, pView:"mine" };
+/* Prüfung als Selbsttest (Paul, 10.12.2026): während der Prüfung stehen die Prüfungsantworten in S.sc/S.work, die Übungsantworten in S.bak.
+   Nach der Abgabe und Wechsel zu «Üben» liegt die ausgewertete Prüfung in S.pW. pScope = Bereiche der Prüfung, pDone = abgegeben, pAt = Zeit der Abgabe,
+   pView = Ansicht in der Auswertung («mine» = eigene Antworten, «sol» = Musterlösung). */
+const APPS = ["lab","work","schema","plan","wlan","test"];
+const APPN = {lab:"Patch-Labor", work:"Bauteile", schema:"Schema", plan:"Grundriss", wlan:"WLAN", test:"Prüfen"};
+const APPB = {lab:"aLab", work:"aWork", schema:"aSchema", plan:"aPlan", wlan:"aWlan", test:"aTest"};
 function hashS(s){ let h=2166136261>>>0; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619)>>>0; } return h>>>0; }
 function rng(seed,key){ let x=(hashS(String(key))^(seed>>>0))>>>0||1; const f=()=>{ x^=x<<13; x>>>=0; x^=x>>>17; x^=x<<5; x>>>=0; return x/4294967296; };
   return { f, shuffle(arr){ const a=arr.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(f()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; } }; }
@@ -553,7 +566,13 @@ const isNumList = arr => arr.every(o=>/^\s*[−-]?\d/.test(String(Array.isArray(
 function mixed(arr,key){ if(!arr||arr.length<2||isNumList(arr)) return arr; const a=rng(S.mode==="pruef"?S.seedP:S.seedU,"mix:"+key).shuffle(arr); if(arr.length>2&&a.every((o,i)=>o===arr[i])) a.push(a.shift()); return a; }
 try{ const raw = localStorage.getItem(STORE); if(raw){ const d=JSON.parse(raw); if(d && d.sc){ S = Object.assign(S,d); ["a","b","c"].forEach(k=>{ if(!S.sc[k]) S.sc[k]=blank(); });
   const bw=blankWork(); if(!S.work) S.work=bw; Object.keys(bw).forEach(k=>{ S.work[k]=Object.assign(bw[k],S.work[k]||{}); }); if(!S.stab) S.stab="s6"; if(!S.ptab) S.ptab="g8"; if(!S.ltab) S.ltab="wl1"; if(!S.ttab) S.ttab="f21"; } } }catch(e){}
-if(!S.seedU) S.seedU=newSeed(); if(S.mode==="pruef"&&!S.pActive) S.mode="ueben";
+if(!S.seedU) S.seedU=newSeed();
+if(S.pW){ ["a","b","c"].forEach(k=>{ if(!S.pW.sc||!S.pW.sc[k]){ S.pW.sc=S.pW.sc||{}; S.pW.sc[k]=blank(); } }); const bw=blankWork(); S.pW.work=S.pW.work||{}; Object.keys(bw).forEach(k=>{ S.pW.work[k]=Object.assign(bw[k],S.pW.work[k]||{}); }); }
+if(S.mode==="pruef"&&!S.pActive){ S.mode="ueben"; if(S.bak){ S.sc=S.bak.sc; S.work=S.bak.work; S.bak=null; } }
+if(S.pActive && (!Array.isArray(S.pScope) || !S.pScope.length)) S.pScope=APPS.slice();
+if(S.pActive && S.mode==="ueben" && !S.pW){ S.pActive=false; S.pDone=false; }   /* alter Stand: laufende Prüfung ohne Prüfungsantworten */
+if(S.mode==="pruef" && !S.pScope.includes(S.app)) S.app=S.pScope[0];
+if(S.pView!=="sol") S.pView="mine";
 let teacher=false; try{ teacher = sessionStorage.getItem(STORE+"-t")==="1"; }catch(e){}
 let showSolution=false, selected=null, drag=null, checked=false;
 const hist={a:[],b:[],c:[]};
@@ -561,7 +580,11 @@ function save(){ try{ localStorage.setItem(STORE, JSON.stringify(S)); }catch(e){
 const cur = () => S.sc[S.scene];
 const scene = () => SCENES[S.scene];
 function snapshot(){ const st=cur(); hist[S.scene].push(JSON.stringify({cables:st.cables,legend:st.legend})); if(hist[S.scene].length>60) hist[S.scene].shift(); }
-const labLocked = () => S.mode==="pruef" && cur().submitted;
+const scope = () => (Array.isArray(S.pScope) && S.pScope.length) ? S.pScope : APPS;   /* Bereiche der Prüfung */
+const examDone = () => S.mode==="pruef" && S.pDone;   /* abgegeben: Auswertung, nichts mehr änderbar */
+const examRun = () => S.mode==="pruef" && !S.pDone;
+const solOn = () => (teacher && showSolution) || examDone();   /* Musterlösung zeigen: Lehrperson auf Wunsch, alle in der Auswertung */
+const labLocked = () => examDone();
 function changed(){ if(labLocked()){ renderDynamic(); renderSide(); return; } cur().submitted=false; checked=false; save(); renderDynamic(); renderSide(); }
 
 /* ---------- Hilfen ---------- */
@@ -809,14 +832,14 @@ function renderDynamic(){
     el("title",{text:`${C.name}: ${A.name} ↔ ${B.name} (antippen zum Entfernen)`},path);
     drawPlug(gPlugs,A,va,type,A.id); drawPlug(gPlugs,B,vb,type,B.id);
   });
-  if(showSolution && teacher){
+  if(solOn()){
     sc.solution.forEach(c=>{ const {A,B,va,vb}=ends(sc,c); el("path",{d:cablePath(A.x,A.y,va,B.x,B.y,vb),class:"ghost"},gCables); });
   }
   gPorts.querySelectorAll(".port").forEach(n=>n.classList.toggle("sel",n.dataset.port===selected));
   const ev=evaluate(sc,st);
   const setLed=(id,on)=>{ [id,id+"-2"].forEach(k=>{ const n=document.getElementById(k); if(n) n.classList.toggle("on",!!on); }); };
   setLed("led-r-pwr",ev.rOn); setLed("led-r-net",ev.online); setLed("led-sw-pwr",ev.swOn);
-  const hide = S.mode==="pruef" && !st.submitted && !teacher;
+  const hide = examRun() && !teacher;
   document.querySelectorAll("#plan .lamp").forEach(n=>{
     const k=n.id.replace("lamp-",""); const s=ev.status[k]||"none";
     n.setAttribute("class","lamp "+(hide?"hidden":s));
@@ -915,11 +938,10 @@ $("importBtn").onclick=()=>{
   const b=S.sc.b; cur().cables=b.cables.map(c=>c.slice()); cur().legend=Object.assign({},b.legend);
   buildLegend(); changed(); toast("Patching und Legende aus Ü12 übernommen");
 };
-let subArm=0, examArm=0;
+
 $("checkBtn").onclick=()=>{
   if(labLocked()) return;
-  if(S.mode==="pruef"){ const b=$("checkBtn"); if(Date.now()-subArm>4000){ subArm=Date.now(); b.textContent="Wirklich abgeben? Danach gesperrt"; setTimeout(()=>{ if(!labLocked()) b.textContent="Abgeben"; },4000); return; }
-    subArm=0; cur().submitted=true; save(); toast("Abgegeben – Ergebnis siehe rechts"); }
+  if(S.mode==="pruef"){ openSubmit(); return; }
   checked=true; renderDynamic(); renderSide();
   if(window.matchMedia("(max-width:980px)").matches) $("fbCard").scrollIntoView({behavior:"smooth",block:"start"});
 };
@@ -954,14 +976,14 @@ function buildLegend(){
     sel.onchange=()=>{ snapshot(); st.legend[m.n]=sel.value; changed(); };
     box.appendChild(sel);
     const mk=document.createElement("span"); mk.className="mark"; mk.id="mk-"+m.n; box.appendChild(mk);
-    if(teacher && showSolution){ const s=document.createElement("div"); s.className="legend-sol"; s.textContent="Lösung: "+LEG[sc.expect[m.n]]; box.appendChild(s); }
+    if(solOn()){ const s=document.createElement("div"); s.className="legend-sol"; s.textContent="Lösung: "+LEG[sc.expect[m.n]]; box.appendChild(s); }
   });
 }
 /* Rückmeldezeilen ohne Verräter: unbearbeitete Punkte (wie im leeren Zustand) neutral zusammengefasst,
    falsche Punkte ohne Lösungsbezeichnung und ohne Hinweis; die Lehrperson sieht alles. */
 function fbRowsKT3(items, blankItems){
   const g=i=>i.got!==undefined?i.got:(i.ok?i.max:0);
-  if(teacher) return items.map(i=>{ const ok=g(i)===i.max; return {cls:ok?"ok":"no",sym:ok?"✓":"✗",text:i.label,why:ok?"":(i.hint||""),pts:`${g(i)}/${i.max}`}; });
+  if(teacher||examDone()) return items.map(i=>{ const ok=g(i)===i.max; return {cls:ok?"ok":"no",sym:ok?"✓":"✗",text:i.label,why:ok?"":(i.hint||""),pts:`${g(i)}/${i.max}`}; });
   const rows=[]; let nOpen=0, pOpen=0;
   items.forEach((i,j)=>{ const b=blankItems[j]; const got=g(i);
     if(got===i.max){ rows.push({cls:"ok",sym:"✓",text:i.label,why:"",pts:`${got}/${i.max}`}); return; }
@@ -975,18 +997,18 @@ const labRows = (sc,st) => fbRowsKT3(evaluate(sc,st).items, evaluate(sc,blank())
 const workRows = (k,s) => fbRowsKT3(wScore(k,s).ev.items, wScore(k,blankWork()[k]).ev.items);
 function renderSide(){
   const sc=scene(), st=cur(), ev=evaluate(sc,st);
-  const reveal = S.mode==="ueben" ? checked : (st.submitted || teacher);
-  const showMarks = (S.mode==="ueben" && checked) || st.submitted || (teacher && showSolution);
+  const reveal = S.mode==="ueben" ? checked : (S.pDone || teacher);
+  const showMarks = (S.mode==="ueben" && checked) || examDone() || (teacher && showSolution);
   sc.mods.forEach(m=>{ const mk=$("mk-"+m.n); if(!mk) return; const ok=(st.legend[m.n]||"")===sc.expect[m.n], has=!!st.legend[m.n];
     mk.textContent = showMarks&&has ? (ok?"✓":"✗") : ""; mk.className="mark "+(showMarks&&has?(ok?"ok":"bad"):""); });
-  $("checkBtn").textContent = S.mode==="pruef" ? (st.submitted?"Abgegeben – gesperrt":"Abgeben") : "Prüfen";
-  { const L=S.mode==="pruef"&&st.submitted; ["checkBtn","undoBtn","clearBtn","importBtn"].forEach(id=>{ if($(id)) $(id).disabled=L; }); $("stage").parentNode.inert=L; $("legend").inert=L; }
-  $("toolHint").textContent = S.mode==="pruef" ? (st.submitted?"Diese Übung ist abgegeben und gesperrt.":"Prüfungsmodus: Status der Dosen erst nach der Abgabe sichtbar.") : "Port antippen, dann Ziel-Port antippen – oder Kabel ziehen.";
+  $("checkBtn").textContent = S.mode==="pruef" ? "Prüfung abgeben" : "Prüfen"; $("checkBtn").hidden=examDone();
+  { const L=examDone(); ["checkBtn","undoBtn","clearBtn","importBtn"].forEach(id=>{ if($(id)) $(id).disabled=L; }); $("stage").parentNode.inert=L; $("legend").inert=L; }
+  $("toolHint").textContent = S.mode==="pruef" ? (S.pDone?"Auswertung: violett gestrichelt = Musterlösung, unter der Legende steht die richtige Dose.":"Prüfung läuft: Der Status der Dosen erscheint erst nach der Abgabe.") : "Port antippen, dann Ziel-Port antippen – oder Kabel ziehen.";
   const card=$("fbCard");
   if(!reveal){ card.hidden=true; }
   else {
     card.hidden=false;
-    $("fbTitle").textContent = S.mode==="pruef" ? "Ergebnis der Abgabe" : (teacher && !checked ? "Live-Bewertung (Lehrperson)" : "Rückmeldung");
+    $("fbTitle").textContent = examDone() ? "Auswertung dieser Übung" : S.mode==="pruef" ? "Live-Bewertung (Lehrperson)" : (teacher && !checked ? "Live-Bewertung (Lehrperson)" : "Rückmeldung");
     const pct=Math.round(ev.score/ev.max*100);
     let h=`<div class="score"><b>${ev.score} / ${ev.max}</b><span>Punkte · ${pct}%</span></div><div class="bar"><i style="width:${pct}%"></i></div>`;
     if(ev.errors.length||ev.warns.length){
@@ -997,7 +1019,7 @@ function renderSide(){
     if(ev.score===ev.max && !ev.warns.length) h+=`<p><b>Alles korrekt.</b> Die Installation ist bereit für die Übergabe an Herrn Torres.</p>`;
     $("feedback").innerHTML=h;
   }
-  renderTeacher();
+  renderTeacher(); renderExamBar();
 }
 function renderTeacher(){
   const b=$("teacherBody");
@@ -1021,7 +1043,7 @@ function loadScene(){
   buildTabs(); buildStage(); drawPlan(); buildLegend();
   $("taskCard").innerHTML=sc.task;
   $("facts").innerHTML=sc.facts.map(f=>`<li>${f}</li>`).join("");
-  $("factsBox").hidden = S.mode==="pruef" && !teacher;   /* «Wissen kompakt» in der Prüfung ausblenden */
+  $("factsBox").parentElement.hidden = examRun() && !teacher;   /* «Wissen kompakt» während der Prüfung ausblenden, in der Auswertung zeigen */
   renderDynamic(); renderSide();
 }
 function setMode(m, quiet){
@@ -1029,11 +1051,14 @@ function setMode(m, quiet){
   $("mUeben").setAttribute("aria-pressed",String(m==="ueben")); $("mPruef").setAttribute("aria-pressed",String(m==="pruef"));
   wChecked=false;
   if(!quiet){ renderDynamic(); renderSide(); if(S.app!=="lab") renderWork(); }
+  renderExamBar();
 }
 function showApp(a){
   S.app=a; save();
   $("aLab").setAttribute("aria-pressed",String(a==="lab")); $("aWork").setAttribute("aria-pressed",String(a==="work")); $("aSchema").setAttribute("aria-pressed",String(a==="schema")); $("aPlan").setAttribute("aria-pressed",String(a==="plan")); $("aWlan").setAttribute("aria-pressed",String(a==="wlan")); $("aTest").setAttribute("aria-pressed",String(a==="test"));
   $("labView").hidden = a!=="lab"; $("workView").hidden = a==="lab";
+  APPS.forEach(x=>{ $(APPB[x]).hidden = S.mode==="pruef" && !scope().includes(x); });   /* während der Prüfung nur die gewählten Bereiche */
+  $("appSeg").hidden = S.mode==="pruef" && scope().length<2;
   wChecked=false;
   buildTabs();
   if(a!=="lab") renderWork(); else { renderDynamic(); renderSide(); }
@@ -1044,14 +1069,102 @@ $("aSchema").onclick=()=>showApp("schema");
 $("aPlan").onclick=()=>showApp("plan");
 $("aWlan").onclick=()=>showApp("wlan");
 $("aTest").onclick=()=>showApp("test");
+/* ---------- Prüfung als Selbsttest (Paul, 10.12.2026) ----------
+   Umfang wählen → leer lösen → jederzeit «Prüfung abgeben» (auch unvollständig) → Auswertung mit Punkten, ✓/✗ und Musterlösung. Kein Kennwort nötig. */
+/* Einheiten = Reiter: drei Szenen im Patch-Labor und die Übungen der übrigen Bereiche */
+function units(apps){ const u=[]; if(apps.includes("lab")) Object.keys(SCENES).forEach(id=>u.push({lab:true,id})); Object.keys(WTABS).forEach(k=>{ if(apps.includes(WTABS[k].app)) u.push({lab:false,id:k}); }); return u; }
+const uKey = u => (u.lab?"L:":"W:")+u.id;
+const uName = u => u.lab ? SCENES[u.id].tab+" · "+SCENES[u.id].title : WTABS[u.id].tab+" · "+WTABS[u.id].title;
+const gotOf = i => i.got!==undefined ? i.got : (i.ok?i.max:0);
+function uItems(u,empty){ return u.lab ? evaluate(SCENES[u.id], empty?blank():S.sc[u.id]).items : wScore(u.id, empty?blankWork()[u.id]:S.work[u.id]).ev.items; }
+function uScore(u){ if(u.lab){ const e=evaluate(SCENES[u.id],S.sc[u.id]); return {sc:e.score, mx:e.max}; } const r=wScore(u.id,S.work[u.id]); return {sc:r.score, mx:r.max}; }
+function uMax(u){ return uItems(u,true).reduce((a,i)=>a+i.max,0); }
+/* bearbeitete Teilaufgaben = anders bewertet als im leeren Zustand */
+function uProgress(u){ const it=uItems(u), z=uItems(u,true); return {tot:it.length, done:it.filter((x,j)=>!(z[j] && gotOf(z[j])===gotOf(x) && (z[j].hint||"")===(x.hint||""))).length}; }
+function examProgress(){ let tot=0, done=0; const per=units(scope()).map(u=>{ const p=uProgress(u); tot+=p.tot; done+=p.done; return Object.assign({u},p); }); return {tot,done,per}; }
+function examScore(){ let sc=0, mx=0; units(scope()).forEach(u=>{ const r=uScore(u); sc+=r.sc; mx+=r.mx; }); return {sc,mx,pct:mx?Math.round(sc/mx*100):0}; }
+function resetSel(){ selected=null; checked=false; wChecked=false; wSel=null; sSel=null; gState.sel=null; gState.start=null; }
+function goUnit(key){ const id=key.slice(2); resetSel();
+  if(key[0]==="L"){ S.scene=id; S.app="lab"; }
+  else { const a=WTABS[id].app; if(a==="schema") S.stab=id; else if(a==="plan") S.ptab=id; else if(a==="wlan") S.ltab=id; else if(a==="test") S.ttab=id; else S.wtab=id; S.app=a; }
+  rebuildAll(); window.scrollTo(0,0); }
+function dlg(html){ $("dlgBody").innerHTML=html; $("dlg").hidden=false; $("dlg").scrollTop=0; const f=$("dlgBody").querySelector("button.primary")||$("dlgBody").querySelector("button"); if(f) f.focus(); }
+function dlgClose(){ $("dlg").hidden=true; }
+function renderExamBar(){
+  const b=$("examBar"); if(!b) return;
+  if(S.mode!=="pruef"){ b.hidden=true; b.innerHTML=""; return; }
+  b.hidden=false;
+  if(S.pDone){ const r=examScore();
+    b.innerHTML=`<span style="font-weight:800;flex-basis:100%">Prüfung abgegeben · ${r.sc} / ${r.mx} Punkte (${r.pct} %)</span>
+      <button class="btn" type="button" id="xSheet">Übersicht</button><button class="btn" type="button" id="xNew">Neue Prüfung</button><button class="btn primary" type="button" id="xBack">Zurück zum Üben</button>
+      <span class="hint" style="flex-basis:100%">Auswertung: ✓ richtig · ✗ falsch · violett = Musterlösung. In den Bereichen ausser Patch-Labor wechseln Sie oben in der Übung zwischen «Ihre Antworten» und «Musterlösung».</span>`;
+    $("xSheet").onclick=openSheet; $("xNew").onclick=openStart; $("xBack").onclick=toUeben; return; }
+  const p=examProgress();
+  b.innerHTML=`<span class="hint" id="progHint" style="margin:0">Prüfung läuft · bearbeitet ${p.done} von ${p.tot} Teilaufgaben</span><button class="btn primary" type="button" id="subBtn">Prüfung abgeben</button>`;
+  $("subBtn").onclick=openSubmit; }
+function startExam(apps){
+  if(S.mode!=="pruef") S.bak={sc:S.sc, work:S.work};
+  S.pW=null; S.sc={a:blank(), b:blank(), c:blank()}; S.work=blankWork(); S.seedP=newSeed(); S.pActive=true; S.pDone=false; S.pAt=0; S.pScope=apps.slice(); S.pView="mine";
+  if(!apps.includes(S.app)) S.app=apps[0];
+  showSolution=false; resetSel(); ["a","b","c"].forEach(k=>{ hist[k]=[]; });
+  setMode("pruef", true); rebuildAll(); window.scrollTo(0,0); toast("Prüfung gestartet: alle Übungen beginnen leer"); }
+/* zurück zum Üben nach der Abgabe: ausgewertete Prüfung aufbewahren */
+function toUeben(){ S.pW={sc:S.sc, work:S.work};
+  if(S.bak){ S.sc=S.bak.sc; S.work=S.bak.work; } else { S.sc={a:blank(), b:blank(), c:blank()}; S.work=blankWork(); }
+  S.bak=null; S.pView="mine"; resetSel(); ["a","b","c"].forEach(k=>{ hist[k]=[]; }); setMode("ueben", true); rebuildAll(); toast("Modus Üben – Ihre Auswertung bleibt unter «Prüfung» abrufbar"); }
+function openStart(){
+  const opts=[{id:"all", name:"Ganze Werkstatt", apps:APPS.slice()}].concat(APPS.map(a=>({id:a, name:"Bereich «"+APPN[a]+"»", apps:[a]})));
+  const sum=apps=>units(apps).reduce((o,u)=>{ o.n++; o.max+=uMax(u); return o; },{n:0,max:0});
+  let h=`<div class="eyebrow">KT3 Werkstatt BAP</div><h1>Prüfung starten</h1>
+    <p>Die Prüfung ist ein <b>Selbsttest</b>: Sie lösen die Übungen einmal am Stück und studieren danach selber Ihre Auswertung.</p>
+    <ul><li>Alle Übungen beginnen leer, die Antworten stehen in neuer Reihenfolge, einige Aufgaben sind anders gestellt.</li>
+      <li>«Wissen kompakt» und «Prüfen» gibt es während der Prüfung nicht.</li>
+      <li>Sie können jederzeit auf <b>«Prüfung abgeben»</b> tippen – auch wenn noch nicht alles gelöst ist. Offene Aufgaben ergeben 0 Punkte.</li>
+      <li>Erst nach der Abgabe sehen Sie die Auswertung: Punkte, Ihre Antworten mit ✓ und ✗ und die Musterlösung.</li>
+      <li>Ihre Antworten im Modus Üben bleiben erhalten.</li></ul>
+    <h2>Umfang wählen</h2>`;
+  h+=opts.map((o,i)=>{ const x=sum(o.apps); return `<label class="check" for="ps-${o.id}" style="display:flex;gap:10px;align-items:flex-start;margin:8px 0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer"><input type="radio" name="pScope" id="ps-${o.id}" value="${o.id}"${i===0?" checked":""} style="margin-top:4px"><span><b>${esc(o.name)}</b> – ${x.n} Übung${x.n>1?"en":""}, ${x.max} Punkte<br><span class="muted" style="font-size:.86rem">${units(o.apps).map(u=>esc(u.lab?SCENES[u.id].tab+" "+SCENES[u.id].short:WTABS[u.id].tab+" "+WTABS[u.id].short)).join(" · ")}</span></span></label>`; }).join("");
+  if(S.pActive) h+=`<p class="muted" style="font-size:.9rem">${S.pDone?"Ihre letzte Auswertung":"Ihre angefangene Prüfung"} wird dabei ersetzt.</p>`;
+  h+=`<div class="sheet-actions" style="margin-top:16px"><button class="btn" type="button" id="dNo">Abbrechen</button><button class="btn primary" type="button" id="dGo">Prüfung starten</button></div>`;
+  dlg(h);
+  $("dNo").onclick=dlgClose;
+  $("dGo").onclick=()=>{ const v=(document.querySelector('input[name="pScope"]:checked')||{}).value||"all"; dlgClose(); startExam(opts.find(o=>o.id===v).apps); };
+}
+function openSubmit(){
+  const p=examProgress(), open=p.tot-p.done;
+  let h=`<div class="eyebrow">KT3 Werkstatt BAP · Prüfung</div><h1>Prüfung abgeben?</h1>
+    <p>Bearbeitet: <b>${p.done} von ${p.tot} Teilaufgaben</b>. ${open?`Noch offen: <b>${open}</b> – offene Teilaufgaben ergeben 0 Punkte.`:"Alle Teilaufgaben sind bearbeitet."}</p>
+    <div class="tbl"><table><tbody>`+p.per.map(x=>`<tr><td>${esc(uName(x.u))}</td><td style="text-align:right;white-space:nowrap">${x.done} / ${x.tot}</td><td style="width:1%">${x.done<x.tot?`<button class="btn" type="button" data-go="${uKey(x.u)}">öffnen</button>`:`<span style="color:var(--ok);font-weight:800">✓</span>`}</td></tr>`).join("")+`</tbody></table></div>
+    <p>Nach der Abgabe können Sie nichts mehr ändern. Sie sehen dann Ihre Punkte, Ihre Antworten mit ✓ und ✗ und die Musterlösung.</p>
+    <div class="sheet-actions" style="margin-top:12px"><button class="btn" type="button" id="dNo">Weiter bearbeiten</button><button class="btn primary" type="button" id="dGo">Jetzt abgeben</button></div>`;
+  dlg(h);
+  $("dNo").onclick=dlgClose;
+  $("dlgBody").querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{ dlgClose(); goUnit(b.dataset.go); });
+  $("dGo").onclick=()=>{ S.pDone=true; S.pAt=Date.now(); S.pView="mine"; resetSel(); dlgClose(); rebuildAll(); openSheet(); toast("Prüfung abgegeben – hier Ihre Auswertung"); };
+}
+function openLeave(){
+  const p=examProgress();
+  dlg(`<div class="eyebrow">KT3 Werkstatt BAP · Prüfung</div><h1>Die Prüfung läuft</h1>
+    <p>Bearbeitet: <b>${p.done} von ${p.tot} Teilaufgaben</b>. Was möchten Sie tun?</p>
+    <div class="sheet-actions" style="flex-direction:column;align-items:stretch;max-width:420px">
+      <button class="btn primary" type="button" id="dNo">Weiter mit der Prüfung</button>
+      <button class="btn" type="button" id="dSub">Prüfung abgeben und Auswertung ansehen</button>
+      <button class="btn danger" type="button" id="dDrop">Prüfung verwerfen und zurück zum Üben</button></div>
+    <p class="muted" style="font-size:.88rem">Beim Verwerfen gehen Ihre Prüfungsantworten verloren. Ihre Antworten im Modus Üben bleiben erhalten.</p>`);
+  $("dNo").onclick=dlgClose; $("dSub").onclick=()=>{ dlgClose(); openSubmit(); };
+  let arm=0; $("dDrop").onclick=()=>{ if(Date.now()-arm>3000){ arm=Date.now(); $("dDrop").textContent="Wirklich verwerfen? Nochmals tippen"; return; }
+    if(S.bak){ S.sc=S.bak.sc; S.work=S.bak.work; } else { S.sc={a:blank(), b:blank(), c:blank()}; S.work=blankWork(); }
+    S.bak=null; S.pW=null; S.pActive=false; S.pDone=false; S.pAt=0; S.pScope=null; S.pView="mine"; resetSel(); ["a","b","c"].forEach(k=>{ hist[k]=[]; });
+    dlgClose(); setMode("ueben", true); rebuildAll(); toast("Prüfung verworfen – Modus Üben"); };
+}
 $("mUeben").onclick=()=>{ if(S.mode!=="pruef") return;
-  if(!teacher){ toast("Die Prüfung läuft. Nur die Lehrperson kann sie beenden.",true); return; }
-  if(S.bak){ S.sc=S.bak.sc; S.work=S.bak.work; } S.bak=null; S.pActive=false; setMode("ueben", true); rebuildAll(); toast("Prüfung beendet – Übungsstand wieder hergestellt"); };
+  if(examRun()){ openLeave(); return; }
+  toUeben(); };
 $("mPruef").onclick=()=>{ if(S.mode==="pruef") return;
-  if(Date.now()-examArm>4000){ examArm=Date.now(); toast("Prüfung starten? Alle Übungen beginnen leer. Nochmals «Prüfung» antippen."); return; }
-  examArm=0; S.bak={sc:S.sc, work:S.work}; S.sc={a:blank(), b:blank(), c:blank()}; S.work=blankWork(); S.seedP=newSeed(); S.pActive=true; showSolution=false; selected=null;
-  ["a","b","c"].forEach(k=>{ hist[k]=[]; }); setMode("pruef", true); rebuildAll(); toast("Prüfung gestartet"); };
-function rebuildAll(){ save(); if(S.app==="lab"){ showApp("lab"); loadScene(); } else showApp(S.app); }
+  if(S.pActive && S.pDone && S.pW){ S.bak={sc:S.sc, work:S.work}; S.sc=S.pW.sc; S.work=S.pW.work; S.pW=null; S.pView="mine";
+    if(!scope().includes(S.app)) S.app=scope()[0];
+    resetSel(); ["a","b","c"].forEach(k=>{ hist[k]=[]; }); setMode("pruef", true); rebuildAll(); window.scrollTo(0,0); toast("Auswertung Ihrer letzten Prüfung"); return; }
+  openStart(); };function rebuildAll(){ save(); if(S.app==="lab"){ showApp("lab"); loadScene(); } else showApp(S.app); }
 $("studentName").value=S.name||"";
 $("studentName").addEventListener("input",e=>{ S.name=e.target.value; save(); });
 
@@ -1065,7 +1178,7 @@ let wChecked=false, wSel=null, wColor=null, wdrag=null, sSel=null, sdrag=null;
 const gState = { tool:"dose", ctype:"utp", lay:"decke", sel:null, start:null, drag:null };
 const curTab = () => S.app==="schema" ? S.stab : S.app==="plan" ? S.ptab : S.app==="wlan" ? S.ltab : S.app==="test" ? S.ttab : S.wtab;
 const wst = () => S.work[curTab()];
-const wLocked = () => S.mode==="pruef" && wst().submitted;
+const wLocked = () => examDone();
 function wChanged(){ const s=wst(); if(wLocked()){ renderWork(); return; } s.submitted=false; wChecked=false; save(); renderWork(); }
 
 /* --- Farben --- */
@@ -1119,7 +1232,7 @@ function renderW1(area, reveal, list, noun, intro){
       return `<div class="ccard"><span class="cap">${noun} ${L}</span>${IMG["f_"+c.id]?`<img class="cphoto" src="${IMG["f_"+c.id]}" alt="${noun} ${L} (Foto aus dem Arbeitsheft)">`:`<svg viewBox="0 0 200 140" role="img" aria-label="${noun} ${L}">${c.svg}</svg>`}`+
         W1F.map(([f,lab])=>{ const id=`w1-${c.id}-${f}`, v=(s.ans[c.id]||{})[f]||""; const ok=v===c[f];
           return `<label for="${id}">${lab}</label><div class="sel-row"><select id="${id}" data-c="${c.id}" data-f="${f}"><option value="">– wählen –</option>${mixed(opts(f,list),f+list.length).map(o=>`<option${o===v?" selected":""}>${esc(o)}</option>`).join("")}</select><span class="mark ${reveal&&v?(ok?"ok":"bad"):""}">${reveal&&v?(ok?"✓":"✗"):""}</span></div>`;
-        }).join("")+(teacher&&showSolution?`<div class="legend-sol">${esc(c.name)}</div>`:"")+`</div>`;
+        }).join("")+(solOn()?`<div class="legend-sol">${esc(c.name)}</div>`:"")+`</div>`;
     }).join("")+`</div>`;
   area.querySelectorAll("select").forEach(sel=>sel.onchange=()=>{ const a=s.ans[sel.dataset.c]||(s.ans[sel.dataset.c]={}); a[sel.dataset.f]=sel.value; wChanged(); });
 }
@@ -1365,18 +1478,24 @@ const WFACTS = {
 };
 function wEval(k,s){ return k==="w0"?evalW1(s,W0,"Bauteil"):k==="w1"?evalW1(s):k==="w2"?evalW2(s):k==="w3"?evalW3(s):(k==="g8"||k==="g11")?evalPlan(k,s):k==="wl1"?evalWl1(s):k==="wl2"?evalWl2(s):k==="f21"?evalF21(s):k==="f22"?evalF22(s):evalSchema(k,s); }
 function wScore(k,s){ const ev=wEval(k,s); return {ev, score:Math.max(0,ev.items.reduce((a,i)=>a+i.got,0)-((ev.errors||[]).length)), max:ev.items.reduce((a,i)=>a+i.max,0)}; }
-function wReveal(){ const s=wst(); return S.mode==="ueben" ? wChecked : (s.submitted || (teacher&&showSolution)); }
+function wReveal(){ return S.mode==="ueben" ? wChecked : (S.pDone || (teacher&&showSolution)); }
 function renderWork(){
   if(S.app==="lab") return;
   const k=curTab(), area=$("workArea"), reveal=wReveal();
+  /* Auswertung: Ansicht «Musterlösung» zeigt die Übung mit eingefüllter Musterlösung (nur Anzeige, die eigenen Antworten bleiben unverändert) */
+  const solView = examDone() && S.pView==="sol"; let keep=null;
+  if(solView){ keep=S.work[k]; S.work[k]=wSolState(k); }
   $("wTask").innerHTML = k==="w3" ? WTASK[k].replace(/T568A/g,W3N()).replace(/TIA-568A/g,"TIA-"+W3N().slice(1)) : WTASK[k];
   $("wFacts").innerHTML=WFACTS[k].map(f=>`<li>${f}</li>`).join("");
-  $("wFacts").parentNode.hidden = S.mode==="pruef" && !teacher;
+  $("wFacts").parentNode.hidden=false; $("wFacts").parentNode.parentNode.hidden = examRun() && !teacher;   /* «Wissen kompakt» nur während der laufenden Prüfung ausblenden */
   if(k==="w0") renderW1(area,reveal,W0,"Bauteil","Bestimmen Sie jedes Bauteil aus der alten Wohnung: Bezeichnung, Funktion und ob es im Neubau eingesetzt werden kann.");
   else if(k==="w1") renderW1(area,reveal); else if(k==="w2") renderW2(area,reveal); else if(k==="w3") renderW3(area,reveal); else if(PLANS[k]) renderPlan(area,reveal); else if(k==="wl1") renderWl1(area,reveal); else if(k==="wl2") renderWl2(area,reveal); else if(k==="f21") renderF21(area,reveal); else if(k==="f22") renderF22(area,reveal); else renderSchema(area,reveal);
-  $("wCheck").textContent = S.mode==="pruef" ? (wst().submitted?"Abgegeben – gesperrt":"Abgeben") : "Prüfen";
-  $("wCheck").disabled=wLocked(); $("wReset").disabled=wLocked(); area.inert=wLocked();
-  $("wHint").textContent = S.mode==="pruef" ? (wst().submitted?"Diese Übung ist abgegeben und gesperrt.":"Prüfungsmodus: Bewertung erst nach der Abgabe.") : (k==="w3"?"Tipp: Kabeltester zeigt Fehler wie in der Praxis.":SCH[k]?"Begriff antippen, dann Feld antippen – oder ziehen.":PLANS[k]?"Werkzeug wählen, dann im Plan tippen.":k==="wl1"?"Lösung wählen, dann Gerät im Plan setzen.":k==="f22"?"Am Test-PC arbeiten wie an einem echten Rechner.":"");
+  if(keep) S.work[k]=keep;
+  $("wCheck").textContent = S.mode==="pruef" ? "Prüfung abgeben" : "Prüfen";
+  $("wCheck").hidden=examDone(); $("wReset").hidden=examDone(); $("wCheck").disabled=false; $("wReset").disabled=false; area.inert=wLocked();
+  if(examDone()){ $("wHint").innerHTML=`<span class="seg" role="group" aria-label="Ansicht der Auswertung"><button type="button" id="pvMine" aria-pressed="${!solView}">Ihre Antworten</button><button type="button" id="pvSol" aria-pressed="${solView}">Musterlösung</button></span>`;
+    $("pvMine").onclick=()=>{ S.pView="mine"; save(); renderWork(); }; $("pvSol").onclick=()=>{ S.pView="sol"; save(); renderWork(); }; }
+  else $("wHint").textContent = S.mode==="pruef" ? "Prüfung läuft: Die Bewertung erscheint erst nach der Abgabe." : (k==="w3"?"Tipp: Kabeltester zeigt Fehler wie in der Praxis.":SCH[k]?"Begriff antippen, dann Feld antippen – oder ziehen.":PLANS[k]?"Werkzeug wählen, dann im Plan tippen.":k==="wl1"?"Lösung wählen, dann Gerät im Plan setzen.":k==="f22"?"Am Test-PC arbeiten wie an einem echten Rechner.":"");
   renderWorkSide();
 }
 function renderWorkSide(){
@@ -1384,7 +1503,7 @@ function renderWorkSide(){
   if(!wReveal()){ card.hidden=true; }
   else {
     card.hidden=false;
-    $("wFbTitle").textContent = S.mode==="pruef" ? "Ergebnis der Abgabe" : "Rückmeldung";
+    $("wFbTitle").textContent = examDone() ? "Auswertung dieser Übung (Ihre Antworten)" : S.mode==="pruef" ? "Live-Bewertung (Lehrperson)" : "Rückmeldung";
     const pct=Math.round(score/max*100);
     const ew=(ev.errors||[]).map(x=>`<li class="err"><span class="sym">!</span><span>${esc(x.text)}<span class="why">${esc(x.hint)}</span></span><span class="pts">−1</span></li>`).join("")+
       (ev.warns||[]).map(x=>`<li class="warn"><span class="sym">?</span><span>${esc(x.text)}<span class="why">${esc(x.hint)}</span></span><span class="pts"></span></li>`).join("");
@@ -1401,8 +1520,14 @@ function renderWorkSide(){
     t.innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn" type="button" id="wSol">${showSolution?"Bewertung ausblenden":"Bewertung einblenden"}</button>
       <button class="btn" type="button" id="wFill">Musterlösung einfüllen</button><button class="btn" type="button" id="wOut">Sperren</button></div>`;
     $("wSol").onclick=()=>{ showSolution=!showSolution; renderWork(); };
-    $("wFill").onclick=()=>{ const s=wst();
-      const k=curTab();
+    $("wFill").onclick=()=>{ wSolFill(curTab(),wst()); wChanged(); toast("Musterlösung eingefüllt"); };
+    $("wOut").onclick=()=>{ teacher=false; showSolution=false; try{sessionStorage.removeItem(STORE+"-t");}catch(x){} renderWork(); };
+  }
+  renderExamBar();
+}
+/* Musterlösung in einen Übungszustand einfüllen (Knopf der Lehrperson, Ansicht «Musterlösung» in der Auswertung, Tests) */
+function wSolState(k){ const s=JSON.parse(JSON.stringify(blankWork()[k])); wSolFill(k,s); if(k==="w3") s.tested=true; return s; }   /* Musterlösung inkl. bestandener Messung */
+function wSolFill(k,s){
       if(k==="w0"||k==="w1"){ (k==="w0"?W0:W1).forEach(c=>{ s.ans[c.id]={name:c.name,fn:c.fn,neu:c.neu}; }); }
       else if(k==="w2"){ s.cells=Object.assign({},W2E); }
       else if(k==="s6"||k==="s7"){ s.zones=JSON.parse(JSON.stringify(SCH[k])); }
@@ -1412,14 +1537,10 @@ function renderWorkSide(){
       else if(k==="f22"){ s.ran={ipconfig:1,browser:1}; s.ip="192.168.1.117"; s.gw="192.168.1.1"; s.res="login"; s.useLab=false; }
       else if(PLANS[k]){ const sol=PLANS[k].solution; s.items=JSON.parse(JSON.stringify(sol.items)); s.cables=JSON.parse(JSON.stringify(sol.cables)); gState.sel=null; gState.start=null; }
       else { const M=W3M(); for(let p=1;p<=8;p++){ s.A[p]=M[p]; s.B[p]=M[p]; } s.tested=false; }
-      wChanged(); toast("Musterlösung eingefüllt"); };
-    $("wOut").onclick=()=>{ teacher=false; showSolution=false; try{sessionStorage.removeItem(STORE+"-t");}catch(x){} renderWork(); };
-  }
 }
 $("wCheck").onclick=()=>{
   if(wLocked()) return;
-  if(S.mode==="pruef"){ const b=$("wCheck"); if(Date.now()-subArm>4000){ subArm=Date.now(); b.textContent="Wirklich abgeben? Danach gesperrt"; setTimeout(()=>{ if(!wLocked()) b.textContent="Abgeben"; },4000); return; }
-    subArm=0; wst().submitted=true; save(); toast("Abgegeben – Ergebnis siehe rechts"); }
+  if(S.mode==="pruef"){ openSubmit(); return; }
   wChecked=true; renderWork();
   if(window.matchMedia("(max-width:980px)").matches) $("wFbCard").scrollIntoView({behavior:"smooth",block:"start"});
 };
@@ -2099,56 +2220,61 @@ WFACTS.w0=["Die TT83-Steckdose ist der alte Schweizer Telefonanschluss. Im Neuba
   "Repeater und Accesspoint verbessern das WLAN: der Repeater per Funk, der Accesspoint per Kabel."];
 
 /* ---------- Ergebnisblatt ---------- */
-function sheetData(){
-  return Object.values(SCENES).map(sc=>{ const st=S.sc[sc.id]; return {sc, st, ev:evaluate(sc,st)}; });
-}
+/* Ergebnisblatt: im Üben alle Übungen; in der Prüfung nur der gewählte Umfang, Punkte erst nach der Abgabe */
+const sheetUnits = () => units(S.mode==="pruef" ? scope() : APPS);
+function modeText(){ if(S.mode!=="pruef") return "Üben";
+  return S.pDone ? "Prüfung (Selbsttest), abgegeben am "+new Date(S.pAt).toLocaleString("de-CH",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}) : "Prüfung (läuft, noch nicht abgegeben)"; }
+const NOT_YET = "Die Prüfung ist noch nicht abgegeben. Die Auswertung erscheint erst nach der Abgabe («Prüfung abgeben»).";
+const GH = {w0:"Bauteile & Kabel", s6:"Schema-Baukasten", g8:"Grundriss-Planer", wl1:"WLAN", f21:"Prüfen"};
 function sheetText(){
   const d=new Date().toLocaleDateString("de-CH");
-  let t=`KT3 WERKSTATT BAP – Ergebnisblatt\nName: ${S.name||"–"}   Datum: ${d}   Modus: ${S.mode==="pruef"?"Prüfung":"Üben"}\n`;
-  sheetData().forEach(({sc,st,ev})=>{
-    if(S.mode==="pruef"&&!st.submitted){ t+=`\n${sc.tab} · ${sc.title} – noch nicht abgegeben – 0/${ev.max} Punkte\n`; return; }
-    t+=`\n${sc.tab} · ${sc.title} – ${ev.score}/${ev.max} Punkte\n`;
-    if(!st.cables.length) t+="  (keine Verbindungen)\n";
-    st.cables.forEach(c=>{ t+=`  - ${sc.pm[c[0]].name} ↔ ${sc.pm[c[1]].name} (${CABLE[cableType(sc,c)].name})\n`; });
-    t+="  Legende: "+sc.mods.map(m=>`M${m.n}=${st.legend[m.n]?LEG[st.legend[m.n]]+((st.legend[m.n]===sc.expect[m.n])?" ✓":" ✗"):"–"}`).join("; ")+"\n";
-    labRows(sc,st).forEach(r=>{ t+=`  ${r.sym} ${r.text} (${r.pts})\n`; });
-    ev.errors.forEach(e=>t+=`  ! ${e.text}\n`);
-  });
-  Object.keys(WTABS).forEach(k=>{ const {ev,score,max}=wScore(k,S.work[k]);
-    if(k==="w0") t+=`\nBAUTEILE & KABEL\n`; if(k==="s6") t+=`\nSCHEMA-BAUKASTEN\n`; if(k==="g8") t+=`\nGRUNDRISS-PLANER\n`; if(k==="wl1") t+=`\nWLAN\n`; if(k==="f21") t+=`\nPRÜFEN\n`;
-    if(S.mode==="pruef"&&!S.work[k].submitted){ t+=`${WTABS[k].tab} · ${WTABS[k].title} – noch nicht abgegeben – 0/${max} Punkte\n`; return; }
+  let t=`KT3 WERKSTATT BAP – Ergebnisblatt\nName: ${S.name||"–"}   Datum: ${d}   Modus: ${modeText()}\n`, tot=0, mx=0;
+  if(examRun()) return t+`\n${NOT_YET}\n`;
+  sheetUnits().forEach(u=>{
+    if(u.lab){ const sc=SCENES[u.id], st=S.sc[u.id], ev=evaluate(sc,st); tot+=ev.score; mx+=ev.max;
+      t+=`\n${sc.tab} · ${sc.title} – ${ev.score}/${ev.max} Punkte\n`;
+      if(!st.cables.length) t+="  (keine Verbindungen)\n";
+      st.cables.forEach(c=>{ t+=`  - ${sc.pm[c[0]].name} ↔ ${sc.pm[c[1]].name} (${CABLE[cableType(sc,c)].name})\n`; });
+      t+="  Legende: "+sc.mods.map(m=>`M${m.n}=${st.legend[m.n]?LEG[st.legend[m.n]]+((st.legend[m.n]===sc.expect[m.n])?" ✓":" ✗"):"–"}`).join("; ")+"\n";
+      labRows(sc,st).forEach(r=>{ t+=`  ${r.sym} ${r.text} (${r.pts})\n`; });
+      ev.errors.forEach(e=>t+=`  ! ${e.text}\n`); return; }
+    const k=u.id, {score,max}=wScore(k,S.work[k]); tot+=score; mx+=max;
+    if(GH[k]) t+=`\n${GH[k].toUpperCase()}\n`;
     t+=`${WTABS[k].tab} · ${WTABS[k].title} – ${score}/${max} Punkte\n`;
     workRows(k,S.work[k]).forEach(r=>{ t+=`  ${r.sym} ${r.text} (${r.pts})\n`; }); });
+  t+=`\nTotal: ${tot}/${mx} Punkte${mx?` (${Math.round(tot/mx*100)} %)`:""}\n`;
   return t;
 }
-const sheetRowsTable = rows => `<div class="tbl"><table><tbody>`+rows.map(r=>`<tr><td>${esc(r.text)}</td><td style="text-align:right;font-variant-numeric:tabular-nums">${r.pts}</td><td style="color:var(${r.cls==="ok"?"--ok":r.cls==="open"?"--muted":"--bad"});font-weight:800;width:24px">${r.sym}</td></tr>`).join("")+`</tbody></table></div>`;
+const sheetRowsTable = rows => `<div class="tbl"><table><tbody>`+rows.map(r=>`<tr><td>${esc(r.text)}${r.why&&examDone()?`<br><span class="muted" style="font-size:.85rem">${esc(r.why)}</span>`:""}</td><td style="text-align:right;font-variant-numeric:tabular-nums">${r.pts}</td><td style="color:var(${r.cls==="ok"?"--ok":r.cls==="open"?"--muted":"--bad"});font-weight:800;width:24px">${r.sym}</td></tr>`).join("")+`</tbody></table></div>`;
 function openSheet(){
   const d=new Date().toLocaleDateString("de-CH");
-  let h=`<div class="eyebrow">Kommunikationstechnik · KT3</div><h1>KT3 Werkstatt BAP – Ergebnisblatt</h1>
-    <p class="muted">Name: <b style="color:var(--ink)">${esc(S.name||"–")}</b> · Datum: ${d} · Modus: ${S.mode==="pruef"?"Prüfung":"Üben"}</p>`;
-  let tot=0,max=0;
-  sheetData().forEach(({sc,st,ev})=>{
-    if(S.mode==="pruef"&&!st.submitted){ max+=ev.max; h+=`<h2><span>${sc.tab} · ${esc(sc.title)}</span><span>0 / ${ev.max}</span></h2><p class="muted">Noch nicht abgegeben.</p>`; return; }
-    tot+=ev.score; max+=ev.max;
-    h+=`<h2><span>${sc.tab} · ${esc(sc.title)}</span><span>${ev.score} / ${ev.max}</span></h2>`;
-    h+=`<div class="tbl"><table><thead><tr><th>Von</th><th>Nach</th><th>Kabel</th></tr></thead><tbody>`+
-      (st.cables.length? st.cables.map(c=>`<tr><td>${esc(sc.pm[c[0]].name)}</td><td>${esc(sc.pm[c[1]].name)}</td><td>${esc(CABLE[cableType(sc,c)].name)}</td></tr>`).join("") : `<tr><td colspan="3" class="muted">keine Verbindungen</td></tr>`)+`</tbody></table></div>`;
-    h+=`<div class="tbl"><table><thead><tr><th>Modul</th><th>Legende</th><th></th></tr></thead><tbody>`+
-      sc.mods.map(m=>{ const v=st.legend[m.n]||""; const ok=v===sc.expect[m.n]; return `<tr><td>Modul ${m.n}</td><td>${v?esc(LEG[v]):"–"}</td><td style="color:var(${!v?"--muted":ok?"--ok":"--bad"});font-weight:800">${!v?"–":ok?"✓":"✗"}</td></tr>`; }).join("")+`</tbody></table></div>`;
-    h+=sheetRowsTable(labRows(sc,st));
-    if(ev.errors.length) h+=`<ul>`+ev.errors.map(e=>`<li>${esc(e.text)}</li>`).join("")+`</ul>`;
-  });
-  Object.keys(WTABS).forEach(k=>{ const r=wScore(k,S.work[k]);
-    const GH={w0:"Bauteile & Kabel",s6:"Schema-Baukasten",g8:"Grundriss-Planer",wl1:"WLAN",f21:"Prüfen"};
-    if(GH[k]) h+=`<p class="eyebrow" style="margin-top:26px">${GH[k]}</p>`;
-    if(S.mode==="pruef"&&!S.work[k].submitted){ max+=r.max; h+=`<h2><span>${WTABS[k].tab} · ${esc(WTABS[k].title)}</span><span>0 / ${r.max}</span></h2><p class="muted">Noch nicht abgegeben.</p>`; return; }
-    tot+=r.score; max+=r.max;
-    h+=`<h2><span>${WTABS[k].tab} · ${esc(WTABS[k].title)}</span><span>${r.score} / ${r.max}</span></h2>`+sheetRowsTable(workRows(k,S.work[k])); });
-  h+=`<h2><span>Total</span><span>${tot} / ${max}</span></h2>`;
+  let h=`<div class="eyebrow">Kommunikationstechnik · KT3</div><h1>KT3 Werkstatt BAP – ${examDone()?"Auswertung der Prüfung":"Ergebnisblatt"}</h1>
+    <p class="muted">Name: <b style="color:var(--ink)">${esc(S.name||"–")}</b> · Datum: ${d} · Modus: ${esc(modeText())}</p>`;
+  if(examRun()) h+=`<p><b>${NOT_YET}</b></p>`;
+  else {
+    let tot=0, max=0, body="";
+    const goBtn=u=>examDone()?`<button class="btn" type="button" data-go="${uKey(u)}" style="font-size:.8rem;padding:2px 10px;margin-right:8px">Übung mit Lösungen ansehen</button>`:"";
+    sheetUnits().forEach(u=>{
+      if(u.lab){ const sc=SCENES[u.id], st=S.sc[u.id], ev=evaluate(sc,st); tot+=ev.score; max+=ev.max;
+        body+=`<h2><span>${sc.tab} · ${esc(sc.title)}</span><span>${goBtn(u)}${ev.score} / ${ev.max}</span></h2>`;
+        body+=`<div class="tbl"><table><thead><tr><th>Von</th><th>Nach</th><th>Kabel</th></tr></thead><tbody>`+
+          (st.cables.length? st.cables.map(c=>`<tr><td>${esc(sc.pm[c[0]].name)}</td><td>${esc(sc.pm[c[1]].name)}</td><td>${esc(CABLE[cableType(sc,c)].name)}</td></tr>`).join("") : `<tr><td colspan="3" class="muted">keine Verbindungen</td></tr>`)+`</tbody></table></div>`;
+        body+=`<div class="tbl"><table><thead><tr><th>Modul</th><th>Legende</th><th></th>${examDone()?"<th>Lösung</th>":""}</tr></thead><tbody>`+
+          sc.mods.map(m=>{ const v=st.legend[m.n]||""; const ok=v===sc.expect[m.n]; return `<tr><td>Modul ${m.n}</td><td>${v?esc(LEG[v]):"–"}</td><td style="color:var(${!v?"--muted":ok?"--ok":"--bad"});font-weight:800">${!v?"–":ok?"✓":"✗"}</td>${examDone()?`<td>${esc(LEG[sc.expect[m.n]])}</td>`:""}</tr>`; }).join("")+`</tbody></table></div>`;
+        body+=sheetRowsTable(labRows(sc,st));
+        if(ev.errors.length) body+=`<ul>`+ev.errors.map(e=>`<li>${esc(e.text)}</li>`).join("")+`</ul>`; return; }
+      const k=u.id, r=wScore(k,S.work[k]); tot+=r.score; max+=r.max;
+      if(GH[k]) body+=`<p class="eyebrow" style="margin-top:26px">${GH[k]}</p>`;
+      body+=`<h2><span>${WTABS[k].tab} · ${esc(WTABS[k].title)}</span><span>${goBtn(u)}${r.score} / ${r.max}</span></h2>`+sheetRowsTable(workRows(k,S.work[k])); });
+    const pct=max?Math.round(tot/max*100):0;
+    if(examDone()) h+=`<div class="score" style="margin-top:8px"><b>${tot} / ${max}</b><span>Punkte · ${pct} %</span></div><div class="bar"><i style="width:${pct}%"></i></div>
+      <p>Studieren Sie Ihre Auswertung: Tippen Sie bei einer Übung auf «Übung mit Lösungen ansehen». Dort sehen Sie Ihre Antworten mit ✓ und ✗ und die Musterlösung.</p>`;
+    h+=body+`<h2><span>Total</span><span>${tot} / ${max}${max?` (${pct} %)`:""}</span></h2>`;
+  }
   h+=`<p class="muted" style="font-size:.85rem">Text zum Kopieren (z. B. für Teams oder Moodle):</p><textarea id="sheetText" readonly aria-label="Ergebnis als Text">${esc(sheetText())}</textarea>`;
   $("sheetBody").innerHTML=h; $("sheet").hidden=false; window.scrollTo(0,0);
-}
-$("openSheet").onclick=openSheet;
+  $("sheetBody").querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{ $("sheet").hidden=true; goUnit(b.dataset.go); });
+}$("openSheet").onclick=openSheet;
 $("closeSheet").onclick=()=>{ $("sheet").hidden=true; };
 let isTop=false; try{ isTop = window.top===window.self; }catch(e){}
 $("printSheet").hidden=!isTop;
@@ -2226,13 +2352,15 @@ const HELP_GENERAL = `<h2>Allgemein</h2>
   <details><summary>Kopfzeile</summary><ol>
     <li><b>Bereich</b> wählen: Patch-Labor, Bauteile, Schema, Grundriss, WLAN, Prüfen.</li>
     <li><b>Reiter</b> wählen: die Übung im Bereich (z. B. Ü12).</li>
-    <li><b>Modus</b>: «Üben» oder «Prüfung» (stellt Ihre Lehrperson ein).</li>
+    <li><b>Modus</b>: «Üben» oder «Prüfung». Zuerst üben Sie, danach machen Sie einmal die Prüfung als Selbsttest.</li>
     <li><b>Name</b>: Tragen Sie Vor- und Nachnamen ein.</li>
     <li><b>? Anleitung</b>: diese Hilfe.</li>
     <li><b>Ergebnisblatt</b>: alle Resultate für die Abgabe.</li></ol></details>
   <details><summary>Prüfen, Üben und Prüfung</summary><ul>
     <li>Im Modus <b>Üben</b> zeigt «Prüfen» Ihre Punkte und ✓/✗ bei Ihren Antworten; noch nicht bearbeitete Teile bleiben ohne Markierung. Verbessern Sie und prüfen Sie so oft Sie möchten.</li>
-    <li>Beim Start der <b>Prüfung</b> beginnen alle Übungen leer, die Antworten stehen in neuer Reihenfolge. Der Knopf heisst «Abgeben» (zweimal antippen). Danach ist die Übung gesperrt und die Bewertung erscheint. Zurück zu «Üben» kann nur die Lehrperson.</li>
+    <li>Im Modus <b>Prüfung</b> wählen Sie zuerst den Umfang (ganze Werkstatt oder ein Bereich). Alle Übungen beginnen leer, die Antworten stehen in neuer Reihenfolge. «Wissen kompakt» und «Prüfen» gibt es während der Prüfung nicht.</li>
+    <li>Mit <b>«Prüfung abgeben»</b> beenden Sie die Prüfung – auch wenn noch nicht alles gelöst ist. Offene Aufgaben ergeben 0 Punkte.</li>
+    <li>Nach der Abgabe sehen Sie die <b>Auswertung</b>: Punkte je Übung, Ihre Antworten mit ✓ und ✗ und die Musterlösung (im Patch-Labor violett gestrichelt, in den anderen Bereichen mit dem Knopf «Musterlösung»). Mit «Zurück zum Üben» üben Sie weiter (Ihre Übungsantworten sind noch da), mit «Neue Prüfung» beginnen Sie eine neue Prüfung. Ein Kennwort ist nicht nötig.</li>
     <li>Beim Prüfen werden nur Ihre Antworten markiert. Offene Fragen bleiben ohne Zeichen.</li>
     <li>«Übung zurücksetzen» bzw. «Alle Kabel entfernen» innert 3 Sekunden zweimal antippen, um neu zu beginnen.</li></ul></details>
   <details><summary>Abgabe mit dem Ergebnisblatt</summary><ol>
@@ -2257,7 +2385,7 @@ function openHelp(first){
 }
 $("openHelp").onclick=()=>openHelp(false);
 $("closeHelp").onclick=()=>{ $("help").hidden=true; $("openHelp").focus(); };
-document.addEventListener("keydown",e=>{ if(e.key==="Escape" && !$("help").hidden){ $("help").hidden=true; } });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ if(!$("dlg").hidden) dlgClose(); else if(!$("help").hidden) $("help").hidden=true; } });
 try{ if(!localStorage.getItem(STORE+"-help")){ localStorage.setItem(STORE+"-help","1"); setTimeout(()=>openHelp(true),50); } }catch(e){}
 $("copySheet").onclick=()=>{
   const t=sheetText();
