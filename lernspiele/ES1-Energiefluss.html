@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ES1 Energiefluss BAP</title>
+<meta name="claude:search" content="Lernspiel für Elektroinstallateur-Lernende zum Wirkungsgrad: zugeführte, abgegebene und Verlustleistung, Gesamtwirkungsgrad und Energiekosten von Motoren und Transformatoren. Vier Stufen von Lehrling bis Meister, Energieflussbilder, Lösungsweg nach jeder Antwort. Ähnlich einem Übungstrainer oder Quiz mit Levels.">
+
+<style>
+:root{
+  --bg:#eef3f7; --paper:#ffffff; --ink:#1f3460; --muted:#5b6b85; --line:#c6d4e2;
+  --accent:#6741d9; --accent-soft:#ece6fb;
+  --ok:#22884f; --ok-soft:#e3f4ea; --warn:#c77700; --bad:#c9372c; --bad-soft:#fbe9e7; --idle:#9aa8bb;
+  --gold:#b8860b; --gold-soft:#fbf1d6;
+  --f-body:"Source Sans 3","Source Sans Pro","Segoe UI",system-ui,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  --r:10px;
+}
+@media (prefers-color-scheme: dark){ :root{
+  --bg:#0f1622; --paper:#172131; --ink:#dfe8f5; --muted:#9fb0c8; --line:#2d3d55;
+  --accent:#a48cf3; --accent-soft:#2a2346; --ok:#3fbf78; --ok-soft:#173326; --warn:#f0a63a;
+  --bad:#f06a5f; --bad-soft:#3a1f1d; --idle:#5d6b80; --gold:#e3b341; --gold-soft:#3a3018; color-scheme:dark;
+}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:17px;line-height:1.45;margin:0}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.top{background:var(--paper);border-bottom:1px solid var(--line);padding:10px max(16px,env(safe-area-inset-left)) 10px max(16px,env(safe-area-inset-right))}
+.top-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;max-width:1000px;margin:0 auto}
+.brand{display:flex;flex-direction:column;margin-right:auto;min-width:0}
+.brand span{font-family:var(--f-mono);font-size:.74rem;color:var(--accent);letter-spacing:.06em;text-transform:uppercase}
+.brand b{font-size:1.25rem;font-weight:800;letter-spacing:-.01em}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:.86rem;background:var(--bg);white-space:nowrap}
+.chip b{font-variant-numeric:tabular-nums}
+.chip.hot{border-color:var(--warn);color:var(--warn)}
+main{max-width:1000px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-left)) 40px max(16px,env(safe-area-inset-right));display:flex;flex-direction:column;gap:14px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;min-width:0}
+.card h2{font-size:1.15rem;margin:0 0 6px;text-wrap:balance}
+.card h3{font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 8px;font-weight:700}
+.eyebrow{font-family:var(--f-mono);font-size:.74rem;color:var(--accent);letter-spacing:.06em;text-transform:uppercase}
+.muted{color:var(--muted)}
+p{margin:.4em 0}
+.btn{border:1px solid var(--line);background:var(--paper);border-radius:8px;padding:9px 14px;cursor:pointer;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px}
+.btn:hover{border-color:var(--ink)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.danger{color:var(--bad);border-color:var(--bad)}
+.btn.small{min-height:36px;padding:5px 11px;font-size:.92rem}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bar{height:12px;border-radius:999px;background:var(--bg);border:1px solid var(--line);overflow:hidden;position:relative}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:999px;transition:width .5s}
+.bar.ok i{background:var(--ok)}
+.bar .mark{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink);opacity:.55}
+/* Stufen */
+.stages{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media (max-width:820px){.stages{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:480px){.stages{grid-template-columns:minmax(0,1fr)}}
+.stage{border:2px solid var(--line);border-radius:var(--r);padding:14px;background:var(--paper);display:flex;flex-direction:column;gap:8px;min-width:0;position:relative}
+.stage.open{border-color:var(--accent)}
+.stage.done{border-color:var(--ok)}
+.stage.locked{opacity:.62}
+.stage .no{font-family:var(--f-mono);font-size:.72rem;letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
+.stage h4{margin:0;font-size:1.08rem}
+.stage .what{font-size:.9rem;color:var(--muted);flex:1}
+.stage .best{font-size:.88rem}
+.badge{width:54px;height:54px;flex:none}
+.stage-head{display:flex;gap:10px;align-items:center}
+.state{font-size:.82rem;font-weight:700}
+.state.ok{color:var(--ok)} .state.open{color:var(--accent)} .state.locked{color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media (max-width:620px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stat{background:var(--bg);border-radius:8px;padding:10px 12px}
+.stat b{display:block;font-size:1.5rem;font-variant-numeric:tabular-nums;line-height:1.1}
+.stat span{font-size:.82rem;color:var(--muted)}
+/* Spiel */
+.playhead{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}
+.dots{display:flex;gap:5px;flex-wrap:wrap}
+.dot{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:.72rem;font-weight:700;color:var(--muted)}
+.dot.now{border-color:var(--accent);color:var(--accent)}
+.dot.r{background:var(--ok);border-color:var(--ok);color:#fff}
+.dot.w{background:var(--paper);border-color:var(--bad);color:var(--bad)}
+.ctx{display:inline-block;font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);background:var(--accent-soft);border-radius:6px;padding:2px 8px}
+.qtext{font-size:1.12rem;margin:10px 0 12px}
+.given{background:var(--bg);border-radius:8px;padding:8px 12px;margin:8px 0;font-family:var(--f-mono);font-size:.92rem;white-space:pre-wrap;overflow-x:auto}
+.answer{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.answer input{width:220px;max-width:100%;border:2px solid var(--line);border-radius:8px;padding:9px 12px;font-size:1.1rem;background:var(--paper);font-variant-numeric:tabular-nums}
+.answer input:focus{border-color:var(--accent);outline:none}
+.answer .unit{font-weight:700;font-size:1.05rem}
+.opts{display:flex;flex-direction:column;gap:8px}
+.opt{text-align:left;border:2px solid var(--line);background:var(--paper);border-radius:8px;padding:10px 14px;cursor:pointer;min-height:48px;font-size:1rem}
+.opt:hover:not(:disabled){border-color:var(--accent)}
+.opt.sel{border-color:var(--accent);background:var(--accent-soft)}
+.opt.right{border-color:var(--ok);background:var(--ok-soft)}
+.opt.wrong{border-color:var(--bad);background:var(--bad-soft)}
+.opt:disabled{cursor:default}
+.opt code,.qtext code{font-family:var(--f-mono);font-size:.95em}
+.fb{border-radius:var(--r);padding:14px 16px;border:2px solid}
+.fb.r{border-color:var(--ok);background:var(--ok-soft)}
+.fb.w{border-color:var(--bad);background:var(--bad-soft)}
+.fb h3{margin:0 0 4px;font-size:1.1rem;text-transform:none;letter-spacing:0;color:inherit}
+.fb.r h3{color:var(--ok)} .fb.w h3{color:var(--bad)}
+.fb .diag{font-weight:600;margin:6px 0}
+.way{margin:8px 0 0;padding:8px 12px;background:var(--paper);border-radius:8px;border:1px solid var(--line)}
+.way sub{font-size:.75em}.way div{font-family:var(--f-mono);font-size:.92rem;padding:2px 0 2px 1.2em;text-indent:-1.2em;white-space:normal;overflow-wrap:anywhere}
+.way div.res{font-weight:700}
+.way .lbl{font-family:var(--f-body);font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);white-space:normal}
+.fig{margin:4px 0 10px;max-width:560px;overflow-x:auto;-webkit-overflow-scrolling:touch}.fig svg{width:100%;height:auto;display:block}
+.figHint{font-size:.8rem;color:var(--muted);margin:-6px 0 10px}
+@media (max-width:520px){.card>.fig,.card>.figHint{margin-left:-12px;margin-right:-12px}}
+.review{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:6px}
+.review li{border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.review li summary{cursor:pointer;list-style:none;display:flex;gap:8px;align-items:baseline}
+.review li summary::-webkit-details-marker{display:none}
+.review .m{font-weight:800;flex:none}
+.review .m.r{color:var(--ok)} .review .m.w{color:var(--bad)}
+.big{font-size:2.4rem;font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
+.banner{border:1px solid var(--warn);color:var(--warn);background:var(--paper);border-radius:8px;padding:8px 12px;font-size:.92rem}
+footer{max-width:1000px;margin:0 auto;padding:0 16px 30px;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;font-size:.85rem;color:var(--muted)}
+/* Dialoge */
+.ov{position:fixed;inset:0;background:rgba(10,20,40,.55);display:grid;place-items:center;z-index:50;padding:16px}
+.dlg{background:var(--paper);border-radius:14px;max-width:560px;width:100%;max-height:90vh;overflow:auto;padding:20px 22px;border:1px solid var(--line)}
+.dlg h2{margin:0 0 8px}
+.dlg table{border-collapse:collapse;width:100%;font-size:.95rem}
+.dlg td{border-bottom:1px solid var(--line);padding:6px 4px;vertical-align:top}
+.dlg td:first-child{font-family:var(--f-mono);white-space:nowrap;padding-right:12px}
+.up{text-align:center}
+.up .badge{width:120px;height:120px;margin:4px auto 6px;display:block;animation:pop .6s ease-out}
+.up h2{font-size:1.6rem;color:var(--ok)}
+@keyframes pop{0%{transform:scale(.3) rotate(-20deg);opacity:0}70%{transform:scale(1.12) rotate(4deg);opacity:1}100%{transform:scale(1) rotate(0)}}
+.spark{position:fixed;width:10px;height:10px;border-radius:2px;z-index:60;pointer-events:none;animation:fall 1.6s ease-in forwards}
+@keyframes fall{to{transform:translateY(70vh) rotate(540deg);opacity:0}}
+@keyframes shake{0%,100%{transform:none}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.shake{animation:shake .25s 2}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top"><div class="top-row">
+  <div class="brand"><span>Lernspiel · Energiesysteme ES1</span><b>ES1 Energiefluss BAP</b></div>
+  <div class="chips">
+    <span class="chip" id="cRank" title="Höchste offene Stufe">Stufe <b id="vRank">Lehrling</b></span>
+    <span class="chip" id="cStreak" title="Richtige Antworten in Folge">⚡ Serie <b id="vStreak">0</b></span>
+    <span class="chip" title="Längste Serie bisher">★ Rekord <b id="vRecord">0</b></span>
+  </div>
+</div></header>
+
+<main id="app"></main>
+
+<footer>
+  <span>Wirkungsgrad · Theoriebuch Elektrotechnik, Kapitel 3 (ET3.14–3.16) · Arbeitsbuch ES1, Übungen 38–57</span>
+  <span class="row"><button class="btn small" id="bFormeln" type="button">Formeln</button><button class="btn small danger" id="bReset" type="button">Fortschritt zurücksetzen</button></span>
+</footer>
+
+<div id="ov" class="ov" hidden><div class="dlg" id="dlg" role="dialog" aria-modal="true"></div></div>
+
+<script>
+"use strict";
+/* =====================================================================
+   Lernspiel-Kern (Lernspiele\_kern\spiel.html) – Vier Stufen, 10 Aufgaben pro Runde,
+   Aufstieg ab 8 richtigen (80 %), jede Runde neue Zahlen, Fortschritt lokal.
+   Inhalt kommt aus <Tool>\inhalt.js (Build: Lernspiele\build.ps1 -Tool <Ordner>).
+   ===================================================================== */
+const STORE = "es1-energiefluss-v1";
+const ROUND = 10, PASS = 0.8;
+
+/* ---------- Hilfen ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const rnd = (a,b) => a + Math.floor(Math.random()*(b-a+1));
+const pick = a => a[Math.floor(Math.random()*a.length)];
+const shuffle = a => { a = a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
+const near = (x,y,rel=0.005) => Math.abs(x-y) <= Math.max(Math.abs(y)*rel, 1e-9);
+/* Zahl im Schweizer Format: Dezimalkomma, Tausender mit schmalem Leerschlag ab 5 Stellen */
+function nf(x, d=3){
+  let s = (+x).toFixed(d);
+  if(s.indexOf(".")>=0) s = s.replace(/0+$/,"").replace(/\.$/,"");
+  let neg = s[0]==="-"; if(neg) s = s.slice(1);
+  let [i,f] = s.split(".");
+  if(i.length>4) i = i.replace(/\B(?=(\d{3})+(?!\d))/g," ");
+  return (neg?"−":"") + i + (f ? ","+f : "");
+}
+const fr = x => { const s=(Math.round(+x*100+1e-6)/100).toFixed(2).split("."); let i=s[0]; if(i.length>4) i=i.replace(/\B(?=(\d{3})+(?!\d))/g," "); return i+","+s[1]; };
+/* Anzeige mit mindestens 4 gültigen Ziffern */
+function show(x, unit){
+  if(unit==="Fr.") return fr(x);
+  const ax = Math.abs(x); if(ax===0) return "0";
+  const mag = Math.floor(Math.log10(ax));
+  const d = Math.max(0, Math.min(6, 3-mag));
+  return nf(x, d);
+}
+const kw = w => nf(w/1000, 4);            // Watt → «x,xxx» (kW)
+const hm = (h,m) => h+" h"+(m ? " "+m+" min" : "");
+
+/* ---------- Eingabe lesen ---------- */
+function parseNum(raw, unit){
+  let s = String(raw||"").trim();
+  if(unit) s = s.split(unit).join("");
+  s = s.replace(/^Fr\.?/i,"").replace(/Fr\.?$/i,"").replace(/Rp\.?\/kWh$/i,"");
+  s = s.replace(/[\s'’  ]/g,"").replace(/−/g,"-").replace(",",".");
+  if(!/^-?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(s)) return NaN;
+  return parseFloat(s);
+}
+/* richtig? relative Toleranz 1 % (Rundungen auf dem Rechenweg) bzw. Rappen-Toleranz */
+function isRight(x, g){
+  const ok = g.ok, rel = g.rel ?? 0.01, abs = g.abs ?? 0;
+  if(Math.abs(x-ok) <= Math.max(Math.abs(ok)*rel, abs) + 1e-9) return true;
+  if(g.unit==="Fr." && ok>=5 && Math.abs(x - Math.round(ok*20)/20) < 0.0005) return true;   // ab 5 Fr. auch auf 5 Rappen gerundet
+  return false;
+}
+/* typische Fehler erkennen: zuerst aufgabeneigene, dann Faktorfehler */
+const FACT = [
+  [1000,"Ihr Resultat ist um den Faktor 1000 daneben. Haben Sie W und kW (oder Wh und kWh) verwechselt? 1 kW = 1000 W."],
+  [100,"Ihr Resultat ist um den Faktor 100 daneben. Haben Sie Rappen und Franken verwechselt? 100 Rp. = 1 Fr."],
+  [60,"Ihr Resultat ist um den Faktor 60 daneben. Minuten in Stunden umrechnen: Minuten durch 60 teilen."],
+  [3600,"Ihr Resultat ist um den Faktor 3600 daneben. 1 h = 3600 s."],
+  [24,"Ihr Resultat ist um den Faktor 24 daneben. «Dauernd in Betrieb» heisst 24 h pro Tag."]
+];
+function diagnose(x, g){
+  for(const t of (g.traps||[])) if(isFinite(t.v) && t.v!==0 && near(x,t.v,0.01) && !near(t.v,g.ok,0.01)) return t.m;
+  for(const [f,m] of FACT){ if(near(x,g.ok*f,0.01) || near(x,g.ok/f,0.01)) return m; }
+  return "";
+}
+
+/* ===== INHALT (aus inhalt.js) ===== */
+/* ES1 Energiefluss BAP – Wirkungsgrad (Arbeitsbuch ES1, Übungen 38–57; Theoriebuch ET3.14–3.16).
+   Lösungen und Fachaussagen wie in der ES1-Werkstatt (Lösungsversion). Eigene Aufgaben = Annahmen im Konzept. */
+const STEP = (...s) => s;
+FACT[1][1] = "Ihr Resultat ist um den Faktor 100 daneben. Haben Sie Prozent und Dezimalzahl verwechselt? 85 % = 0,85.";
+FACT.length = 2;                      // nur Faktor 1000 (W/kW) und 100 (Prozent)
+const PZ = "P<sub>zu</sub>", PA = "P<sub>ab</sub>", PV = "P<sub>v</sub>", WZ = "W<sub>zu</sub>", WA = "W<sub>ab</sub>", ET = "η<sub>tot</sub>";
+const PCT = {unit:"%", rel:0, abs:0.1};               // Wirkungsgrad in Prozent: auf 0,1 Prozentpunkte genau
+const pc = (x,d=1) => nf(x,d)+" %";
+const dz = e => nf(e/100,4);                           // 85 → «0,85»
+const NV = ["Nutzenergie","Verlustenergie","zugeführte Energie"];
+
+/* ---------- Bilder: Energiefluss (Breite = Leistung) und Kette ---------- */
+function lab(sym, idx, val){ return `${sym}<tspan font-size="13" dy="4">${idx}</tspan><tspan dy="-4"> = </tspan>${val==="?" ? `<tspan font-weight="800" fill="var(--accent)">?</tspan>` : esc(val)}`; }
+function flow(o){
+  const H = 64, y0 = 36; let h1 = H*Math.min(0.99,Math.max(0.01,o.eta)), wv = H-h1;
+  if(wv<9){ wv = 9; h1 = H-9; } if(h1<9){ h1 = 9; wv = H-9; }
+  const s = o.sym||"P", ylo = 150;
+  return `<svg viewBox="0 0 420 178" role="img" aria-label="Energiefluss: zugeführt, Nutzen und Verluste">
+  <rect x="20" y="${y0}" width="182" height="${H}" fill="var(--accent)" opacity=".28"/>
+  <rect x="200" y="${y0}" width="152" height="${h1}" fill="var(--ok)" opacity=".45"/>
+  <polygon points="350,${y0-8} 392,${y0+h1/2} 350,${y0+h1+8}" fill="var(--ok)" opacity=".45"/>
+  <rect x="200" y="${y0+h1}" width="${wv}" height="${ylo-y0-h1}" fill="var(--bad)" opacity=".35"/>
+  <polygon points="${192},${ylo} ${208+wv},${ylo} ${200+wv/2},${ylo+22}" fill="var(--bad)" opacity=".35"/>
+  <g font-size="18" fill="var(--ink)" font-family="inherit">
+   <text x="20" y="${y0-12}">${lab(s,"zu",o.zu)}</text>
+   <text x="392" y="${y0-12}" text-anchor="end">${lab(s,"ab",o.ab)}</text>
+   ${o.v!==undefined ? `<text x="${214+wv}" y="${ylo-6}">${lab(s,"v",o.v)}</text>` : ""}
+   <text x="110" y="${y0+H/2+5}" text-anchor="middle" font-size="15" fill="var(--muted)">${esc(o.what||"zugeführt")}</text>
+   ${o.eta_t ? `<text x="276" y="${y0+h1/2+5}" text-anchor="middle" font-size="17" font-weight="700">η = ${o.eta_t==="?"?`<tspan fill="var(--accent)">?</tspan>`:esc(o.eta_t)}</text>` : ""}
+  </g></svg>`;
+}
+function chain(items, first, last){
+  const n = items.length, aw = 26, lead = 34, bw = (420-2*lead-(n-1)*aw)/n, fs = n>=4 ? 12 : n===3 ? 13 : 15;
+  let g = "", x = lead;
+  const arrow = (x1,x2) => `<line x1="${x1}" y1="60" x2="${x2-6}" y2="60" stroke="var(--ink)" stroke-width="2"/><polygon points="${x2-7},54 ${x2},60 ${x2-7},66" fill="var(--ink)"/>`;
+  g += arrow(2, lead);
+  items.forEach((it,k)=>{
+    g += `<rect x="${x}" y="32" width="${bw}" height="56" rx="7" fill="var(--paper)" stroke="var(--accent)" stroke-width="2"/>
+      <text x="${x+bw/2}" y="55" text-anchor="middle" font-size="${fs}" font-weight="700">${esc(it[0])}</text>
+      <text x="${x+bw/2}" y="74" text-anchor="middle" font-size="${fs}">${it[1]==="?"?`<tspan fill="var(--accent)" font-weight="800">η = ?</tspan>`:esc(it[1])}</text>`;
+    x += bw; if(k<n-1){ g += arrow(x, x+aw); x += aw; }
+  });
+  g += arrow(x, 418);
+  return `<svg viewBox="0 0 420 112" role="img" aria-label="Energiekette"><g font-family="inherit" fill="var(--ink)">${g}
+    <text x="2" y="106" font-size="13" fill="var(--muted)">${esc(first||"zugeführt")}</text><text x="418" y="106" font-size="13" text-anchor="end" fill="var(--muted)">${esc(last||"Nutzen")}</text></g></svg>`;
+}
+
+/* ===== Stufe 1: Lehrling – Begriffe, Definition, Prozent ===== */
+const L = [
+  function definition(){ return {kind:"mc", ctx:"Begriff", q:"Wie wird in der Technik der Wirkungsgrad η definiert?",
+    opts:[["Als Verhältnis von abgegebener zu zugeführter Energie.",true],["Als Verhältnis von zugeführter zu abgegebener Energie.",false],["Als Differenz von zugeführter und abgegebener Energie.",false],["Als Verhältnis von Verlustenergie zu zugeführter Energie.",false]],
+    expl:`η = ${WA} / ${WZ} = ${PA} / ${PZ}. Was herauskommt, geteilt durch das, was hineingeht.`}; },
+  function unmoeglich(){ const v = pick([104,105,108,110]);
+    return {kind:"mc", ctx:"Praxis", q:`Ein Verkäufer behauptet, sein Motor habe einen Wirkungsgrad von ${v} %. Was antworten Sie?`,
+    opts:[["Das ist unmöglich: Er müsste mehr Energie abgeben, als ihm zugeführt wird.",true],["Das ist möglich, wenn der Motor sehr gut gekühlt wird und kaum Verluste hat.",false],["Das ist möglich, aber nur bei Gleichstrommotoren mit Permanentmagneten.",false],["Das ist unmöglich, weil der Wirkungsgrad eines Motors höchstens 50 % beträgt.",false]],
+    expl:"Energie kann nicht erzeugt werden. Darum ist der Wirkungsgrad immer kleiner als 1 (kleiner als 100 %)."}; },
+  function typenschild(){ const P = pick([1.5,2.2,4,5.5,7.5]);
+    return {kind:"mc", ctx:"Typenschild", q:`Auf dem Typenschild eines Motors steht <b>${nf(P)} kW</b>. Was bedeutet diese Angabe?`,
+    opts:[[`Der Motor gibt an der Welle ${nf(P)} kW mechanische Leistung ab; aufgenommen wird mehr.`,true],[`Der Motor nimmt ${nf(P)} kW elektrische Leistung aus dem Netz auf; abgegeben wird weniger.`,false],[`Der Motor hat bei Nennlast ${nf(P)} kW Verluste, die als Wärme abgegeben werden.`,false],[`Der Motor nimmt ${nf(P)} kW auf und gibt an der Welle ebenfalls ${nf(P)} kW ab.`,false]],
+    expl:"Auf dem Typenschild steht die abgegebene mechanische Leistung (Bemessungsleistung). Die aufgenommene Leistung ist grösser: P<sub>zu</sub> = P<sub>ab</sub> / η."}; },
+  function warum(){ return {kind:"mc", ctx:"Begriff", q:"Warum gilt die Formel für den Wirkungsgrad auch für die Leistungen?",
+    opts:[["Weil W = P · t: Im Bruch kürzt sich die Zeit t weg.",true],["Weil Leistung und Energie dieselbe Einheit haben, nämlich das Watt (W).",false],["Weil bei der Leistung die Verluste nicht mitgerechnet werden müssen.",false],["Weil die Betriebszeit bei Motoren laut Norm immer 1 Stunde (1 h) beträgt.",false]],
+    expl:"Beide Energien gelten für dieselbe Zeit t. Im Bruch kürzt sich t weg, also η = P<sub>ab</sub> / P<sub>zu</sub>."}; },
+  function nutzverlust(){ const R = pick([
+      ["Bohrmaschine: mechanische Energie an der Bohrspindel","Nutzenergie"],["Bohrmaschine: Wärme im Motor","Verlustenergie"],["Bohrmaschine: elektrische Energie aus der Steckdose","zugeführte Energie"],
+      ["LED-Leuchte: Wärme am Kühlkörper","Verlustenergie"],["Elektroheizofen: Wärme an den Raum","Nutzenergie"],["Ventilator: Wärme in Motor und Lagern","Verlustenergie"],
+      ["Pumpenmotor: mechanische Energie an der Welle","Nutzenergie"],["Pumpenmotor: elektrische Energie aus dem Netz","zugeführte Energie"],["Glühlampe: Wärme am Glaskolben","Verlustenergie"],
+      ["Wasserkocher: Wärme im Wasser","Nutzenergie"],["Transformator: Wärme im Eisenkern","Verlustenergie"],["Bügeleisen: Wärme an der Bügelsohle","Nutzenergie"]]);
+    return {kind:"mc", ctx:"Energiefluss", q:`${R[0]} – das ist …`, opts:NV.map(t=>[t,t===R[1]]),
+      expl:"Nutzenergie ist die gewünschte Energieform des Geräts, Verlustenergie die nicht gewünschte (meist Wärme). Dieselbe Wärme kann je nach Gerät Nutzen oder Verlust sein."}; },
+  function prozent(){ const e = pick([35,48,62,75,82,85,88,92,95,98]);
+    if(Math.random()<0.5) return {kind:"num", ctx:"Prozent", q:`Ein Wirkungsgrad beträgt <b>${e} %</b>. Schreiben Sie ihn als Dezimalzahl.`, unit:"", ok:e/100, rel:0.001,
+      steps:STEP("100 % = 1", `η = ${e} % : 100`, `η = ${dz(e)}`), traps:[{v:e, m:"Gefragt ist die Dezimalzahl, nicht die Prozentzahl: Teilen Sie durch 100."}]};
+    return {kind:"num", ctx:"Prozent", q:`Ein Wirkungsgrad beträgt <b>η = ${dz(e)}</b>. Wie viel Prozent sind das?`, ...PCT, ok:e,
+      steps:STEP("1 = 100 %", `η = ${dz(e)} · 100 %`, `η = ${e} %`), traps:[{v:e/100, m:"Gefragt ist die Prozentzahl: Multiplizieren Sie mit 100."}]}; },
+  function verlustanteil(){ const e = pick([75,80,85,88,90,92,95,97]);
+    return {kind:"num", ctx:"Verluste", q:`Ein Gerät hat einen Wirkungsgrad von <b>η = ${dz(e)}</b>. Wie viel Prozent der zugeführten Energie gehen verloren?`, unit:"%", rel:0, abs:0.01, ok:100-e,
+      steps:STEP(`η = ${dz(e)} = ${e} % Nutzen`, `Verluste = 100 % − ${e} %`, `Verluste = ${100-e} %`), traps:[{v:e, m:`${e} % ist der Nutzen. Gefragt sind die Verluste: 100 % − ${e} %.`}]}; },
+  function keinwert(){ const bad = pick(["1,04","108 %","1,2","120 %"]);
+    return {kind:"mc", ctx:"Prüfen", q:"Welche Angabe kann kein Wirkungsgrad sein?", opts:[[bad,true],["0,98",false],["35 %",false],["0,05",false]],
+      expl:`Der Wirkungsgrad ist immer kleiner als 1 bzw. kleiner als 100 %. ${bad} ist grösser – das Gerät gäbe mehr ab, als es aufnimmt. 0,05 (5 %) ist z. B. eine Glühlampe.`}; },
+  function gluehlampe(){ const P = pick([25,40,60,75,100]), p = pick([3,4,5]);
+    return {kind:"num", ctx:"Glühlampe", q:`Eine <b>${P}-W</b>-Glühlampe wandelt <b>${p} %</b> der elektrischen Energie in Licht um, der Rest wird Wärme. Wie gross ist die abgegebene Lichtleistung?`, unit:"W", ok:P*p/100,
+      fig:flow({eta:p/100, zu:`${P} W`, ab:"?", v:`${100-p} %`, what:"elektrische Leistung"}),
+      steps:STEP(`${PA} = ${p} % von ${P} W`, `${PA} = ${P} W · ${dz(p)}`, `${PA} = ${show(P*p/100)} W`), traps:[{v:P*(100-p)/100, m:"Das ist die Wärme (Verlust). Gefragt ist das Licht, also der Nutzen."}]}; },
+  function pvformel(){ return {kind:"mc", ctx:"Formel", q:"Mit welcher Formel berechnen Sie die Verlustleistung P<sub>v</sub>?",
+    opts:[[`<code>${PV} = ${PZ} − ${PA}</code>`,true],[`<code>${PV} = ${PA} − ${PZ}</code>`,false],[`<code>${PV} = ${PZ} · η</code>`,false],[`<code>${PV} = ${PA} / η</code>`,false]],
+    expl:`Was hineingeht minus was herauskommt: ${PV} = ${PZ} − ${PA}. (${PZ} · η ist die abgegebene Leistung, ${PA} / η die zugeführte.)`}; }
+];
+
+/* ===== Stufe 2: Monteur – Wirkungsgrad berechnen ===== */
+const M = [
+  function etaP(){ const Pz = pick([60,105,150,200,250]), Pa = +(Pz*pick([0.91,0.93,0.95,0.96])).toFixed(1), e = Pa/Pz*100;
+    return {kind:"num", ctx:"Wirkungsgrad", q:`Ein elektronischer Transformator nimmt <b>${Pz} W</b> auf und gibt <b>${nf(Pa,1)} W</b> ab. Wie gross ist der Wirkungsgrad?`, ...PCT, ok:e,
+      fig:flow({eta:e/100, zu:`${Pz} W`, ab:`${nf(Pa,1)} W`, eta_t:"?"}),
+      steps:STEP(`η = ${PA} / ${PZ}`, `η = ${nf(Pa,1)} W / ${Pz} W = ${nf(e/100,4)}`, `η = ${pc(e)}`), traps:[{v:Pz/Pa*100, m:"Bruch umgekehrt: η = abgegeben / zugeführt, das Resultat muss unter 100 % liegen."}]}; },
+  function etaW(){ const Wz = rnd(40,120)/10, Wa = +(Wz*pick([0.86,0.88,0.9,0.92,0.94])).toFixed(1), e = Wa/Wz*100;
+    return {kind:"num", ctx:"Generator", q:`Ein Generator nimmt <b>${nf(Wz,1)} kWh</b> mechanische Energie auf und gibt <b>${nf(Wa,1)} kWh</b> elektrische Energie ab. Wirkungsgrad?`, ...PCT, ok:e,
+      fig:flow({eta:e/100, sym:"W", zu:`${nf(Wz,1)} kWh`, ab:`${nf(Wa,1)} kWh`, eta_t:"?", what:"mechanische Energie"}),
+      steps:STEP(`η = ${WA} / ${WZ}`, `η = ${nf(Wa,1)} kWh / ${nf(Wz,1)} kWh = ${nf(e/100,4)}`, `η = ${pc(e)}`), traps:[{v:Wz/Wa*100, m:"Bruch umgekehrt: η = abgegeben / zugeführt."}]}; },
+  function pzu(){ const P = pick([0.75,1.1,1.5,2.2,3,4]), e = pick([70,75,78,80,82,85]);
+    return {kind:"num", ctx:"Motor", q:`Ein Elektromotor gibt an der Welle <b>${nf(P)} kW</b> ab, sein Wirkungsgrad beträgt <b>${e} %</b>. Welche elektrische Leistung nimmt er auf?`, unit:"kW", ok:P/(e/100),
+      fig:flow({eta:e/100, zu:"?", ab:`${nf(P)} kW`, eta_t:`${e} %`, what:"elektrische Leistung"}),
+      steps:STEP(`${PZ} = ${PA} / η`, `${PZ} = ${nf(P)} kW / ${dz(e)}`, `${PZ} = ${show(P/(e/100))} kW`),
+      traps:[{v:P*e/100, m:"Sie haben mit η multipliziert. Die aufgenommene Leistung ist grösser als die abgegebene: durch η teilen."},{v:P*(2-e/100), m:"Sie haben die Verluste auf die abgegebene Leistung bezogen. Richtig: P<sub>zu</sub> = P<sub>ab</sub> / η."}]}; },
+  function pab(){ const e = pick([68,72,75,78,80]), Pz = pick([550,750,1100,1500,2000]);
+    return {kind:"num", ctx:"Motor", q:`Ein Motor mit <b>η = ${e} %</b> nimmt <b>${Pz} W</b> auf. Wie gross ist seine Bemessungsleistung (abgegebene Leistung)?`, unit:"W", ok:Pz*e/100,
+      fig:flow({eta:e/100, zu:`${Pz} W`, ab:"?", eta_t:`${e} %`}),
+      steps:STEP(`${PA} = ${PZ} · η`, `${PA} = ${Pz} W · ${dz(e)}`, `${PA} = ${show(Pz*e/100)} W`), traps:[{v:Pz/(e/100), m:"Sie haben durch η geteilt. Die abgegebene Leistung ist kleiner als die aufgenommene: mit η multiplizieren."}]}; },
+  function verlust(){ const Pa = pick([2.2,3,4,5.5,7.5]), Pz = Math.round(Pa*1000/pick([0.8,0.83,0.85,0.87])/10)*10;
+    return {kind:"num", ctx:"Verluste", q:`Ein Drehstrommotor nimmt <b>${Pz} W</b> auf und gibt <b>${nf(Pa)} kW</b> ab. Wie gross ist die Verlustleistung?`, unit:"W", ok:Pz-Pa*1000,
+      fig:flow({eta:Pa*1000/Pz, zu:`${Pz} W`, ab:`${nf(Pa)} kW`, v:"?"}),
+      steps:STEP(`${PV} = ${PZ} − ${PA}`, `${PV} = ${Pz} W − ${nf(Pa*1000)} W`, `${PV} = ${nf(Pz-Pa*1000)} W`), traps:[{v:Pz-Pa, m:`Einheiten angleichen: ${nf(Pa)} kW = ${nf(Pa*1000)} W.`}]}; },
+  function wzu(){ const e = pick([90,92,94,95,96]), W = rnd(20,90)*100;
+    return {kind:"num", ctx:"Transformator", q:`Ein Transformator mit <b>η = ${e} %</b> liefert <b>${nf(W)} kWh</b> ins Ortsnetz. Wie viel Energie wurde ihm zugeführt?`, unit:"kWh", ok:W/(e/100),
+      fig:flow({eta:e/100, sym:"W", zu:"?", ab:`${nf(W)} kWh`, eta_t:`${e} %`, what:"zugeführte Energie"}),
+      steps:STEP(`${WZ} = ${WA} / η`, `${WZ} = ${nf(W)} kWh / ${dz(e)}`, `${WZ} = ${show(W/(e/100))} kWh`), traps:[{v:W*e/100, m:"Sie haben mit η multipliziert. Zugeführt wird mehr, als herauskommt: durch η teilen."}]}; },
+  function led(){ const P = pick([4,5,6,8,10]), p = pick([35,40,45,50]), Pa = P*p/100;
+    return {kind:"num", ctx:"LED", q:`Ein <b>${P}-W</b>-LED-Leuchtmittel gibt <b>${nf(Pa,2)} W</b> als Licht ab. Wie gross ist sein Wirkungsgrad?`, ...PCT, ok:p,
+      fig:flow({eta:p/100, zu:`${P} W`, ab:`${nf(Pa,2)} W`, eta_t:"?"}),
+      steps:STEP(`η = ${PA} / ${PZ}`, `η = ${nf(Pa,2)} W / ${P} W = ${dz(p)}`, `η = ${p} %`), traps:[{v:P/Pa*100, m:"Bruch umgekehrt: η = abgegeben / zugeführt."}]}; },
+  function etatot(){ const p = pick([62,65,70,72,76]), m = pick([74.5,78,82,85,88]), e = p*m/100;
+    return {kind:"num", ctx:"Gesamtwirkungsgrad", q:`Eine Kreiselpumpe (<b>η = ${p} %</b>) wird von einem Motor (<b>η = ${nf(m,1)} %</b>) angetrieben. Wie gross ist der Gesamtwirkungsgrad?`, ...PCT, ok:e,
+      fig:chain([["Motor",`η = ${nf(m,1)} %`],["Pumpe",`η = ${p} %`]],"elektrisch","Wasser gefördert"),
+      steps:STEP(`${ET} = η<sub>M</sub> · η<sub>P</sub>`, `${ET} = ${nf(m/100,3)} · ${dz(p)} = ${nf(e/100,4)}`, `${ET} = ${pc(e)}`), traps:[{v:(p+m)/2, m:"Wirkungsgrade werden nicht gemittelt, sondern multipliziert."},{v:p+m-100, m:"Die Verluste dürfen nicht einfach addiert werden: η_tot = η₁ · η₂."}]}; }
+];
+
+/* ===== Stufe 3: Stromerprofi – Praxisfälle und Fehlersuche ===== */
+const FB = {mult:"Mit η multipliziert statt durch η geteilt", pct:"Wirkungsgrad in Prozent statt als Dezimalzahl eingesetzt", bez:"Verluste auf die abgegebene statt auf die aufgenommene Leistung bezogen", none:"Kein Fehler, die Rechnung stimmt so"};
+function fbFall(){ return {P:pick([2.2,3,4,5.5,7.5,11]), e:pick([80,82,84,85,86,88]), name:pick(["Luca","Lea","Noah","Mia","Elias","Lara","Jan","Nina"])}; }
+function fbRechnung(F, typ){
+  const r = F.P/(F.e/100);
+  if(typ==="mult") return {txt:`P<sub>zu</sub> = P<sub>ab</sub> · η = ${nf(F.P)} kW · ${dz(F.e)}\nP_zu = ${show(F.P*F.e/100)} kW`, v:F.P*F.e/100};
+  if(typ==="pct")  return {txt:`P<sub>zu</sub> = P<sub>ab</sub> / η = ${nf(F.P)} kW / ${F.e}\nP_zu = ${show(F.P/F.e)} kW`, v:F.P/F.e};
+  if(typ==="bez")  return {txt:`P<sub>v</sub> = ${100-F.e} % von ${nf(F.P)} kW = ${show(F.P*(100-F.e)/100)} kW\nP_zu = ${nf(F.P)} kW + ${show(F.P*(100-F.e)/100)} kW = ${show(F.P*(2-F.e/100))} kW`, v:F.P*(2-F.e/100)};
+  return {txt:`P<sub>zu</sub> = P<sub>ab</sub> / η = ${nf(F.P)} kW / ${dz(F.e)}\nP_zu = ${show(r)} kW`, v:r};
+}
+const fbWeg = F => STEP(`${PZ} = ${PA} / η`, `${PZ} = ${nf(F.P)} kW / ${dz(F.e)}`, `${PZ} = ${show(F.P/(F.e/100))} kW`);
+const fbErkl = (F,typ) => ({mult:`Die aufgenommene Leistung muss grösser sein als ${nf(F.P)} kW. Darum durch η teilen, nicht multiplizieren.`,
+  pct:`${F.e} % = ${dz(F.e)}. In die Formel gehört die Dezimalzahl.`,
+  bez:`Die ${100-F.e} % Verluste beziehen sich auf die aufgenommene Leistung, nicht auf die abgegebene. Richtig ist ${PZ} = ${PA} / η.`,
+  none:`Die Rechnung ist korrekt: ${PZ} = ${PA} / η mit η als Dezimalzahl.`})[typ];
+const S = [
+  function pvEta(){ const Pa = pick([7.5,11,15,18.5,22]), Pv = pick([600,900,1200,1500,1800]), Pz = Pa+Pv/1000, e = Pa/Pz*100;
+    return {kind:"num", ctx:"Motor", q:`Ein <b>${nf(Pa)}-kW</b>-Drehstrommotor hat bei Volllast <b>${Pv} W</b> Verluste. Wie gross ist sein Wirkungsgrad?`, ...PCT, ok:e,
+      fig:flow({eta:e/100, zu:"?", ab:`${nf(Pa)} kW`, v:`${Pv} W`, eta_t:"?"}),
+      steps:STEP(`${PZ} = ${PA} + ${PV} = ${nf(Pa)} kW + ${nf(Pv/1000)} kW = ${nf(Pz)} kW`, `η = ${PA} / ${PZ} = ${nf(Pa)} kW / ${nf(Pz)} kW`, `η = ${pc(e)}`),
+      traps:[{v:(Pa-Pv/1000)/Pa*100, m:"Die Verluste kommen zur abgegebenen Leistung dazu: P<sub>zu</sub> = P<sub>ab</sub> + P<sub>v</sub>."}]}; },
+  function trafoPv(){ const P = pick([630,1000,1600,2500,4500]), e = pick([97.5,98,98.4,98.8,99]), Pz = P/(e/100);
+    return {kind:"num", ctx:"Transformator", q:`Ein Transformator gibt <b>${nf(P)} kW</b> ab, sein Wirkungsgrad beträgt <b>${nf(e,1)} %</b>. Wie gross sind die Verluste?`, unit:"kW", ok:Pz-P, rel:0.003, abs:0.01,
+      fig:flow({eta:e/100, zu:"?", ab:`${nf(P)} kW`, v:"?", eta_t:`${nf(e,1)} %`}),
+      steps:STEP(`${PZ} = ${PA} / η = ${nf(P)} kW / ${nf(e/100,4)} = ${nf(Pz,2)} kW`, `${PV} = ${PZ} − ${PA} = ${nf(Pz,2)} kW − ${nf(P)} kW`, `${PV} = ${show(Pz-P)} kW`),
+      traps:[{v:P*(100-e)/100, m:"Die Verluste beziehen sich auf die aufgenommene Leistung. Zuerst P<sub>zu</sub> = P<sub>ab</sub> / η, dann P<sub>v</sub> = P<sub>zu</sub> − P<sub>ab</sub>."}]}; },
+  function etaMix(){ const Pa = pick([2.2,3,4,5.5,7.5]), Pz = Math.round(Pa*1000/pick([0.8,0.83,0.85,0.87])/10)*10, e = Pa*1000/Pz*100;
+    return {kind:"num", ctx:"Motor", q:`Ein Drehstrommotor nimmt <b>${Pz} W</b> auf und gibt <b>${nf(Pa)} kW</b> ab. Wie gross ist sein Wirkungsgrad?`, ...PCT, ok:e,
+      fig:flow({eta:e/100, zu:`${Pz} W`, ab:`${nf(Pa)} kW`, eta_t:"?"}),
+      steps:STEP(`η = ${PA} / ${PZ}`, `η = ${nf(Pa)} kW / ${nf(Pz/1000)} kW = ${nf(e/100,4)}`, `η = ${pc(e)}`), traps:[{v:Pa/Pz*100, m:"Einheiten angleichen: Beide Leistungen in kW oder beide in W einsetzen."}]}; },
+  function netz(){ const P = pick([1.5,2.2,4,5.5,7.5,11]), e = pick([78,80,82,84,86,88]);
+    return {kind:"num", ctx:"Typenschild", q:`Auf dem Typenschild einer Kreissäge steht <b>${nf(P)} kW</b>, der Motor hat <b>η = ${e} %</b>. Welche Leistung nimmt die Säge aus dem Netz auf?`, unit:"kW", ok:P/(e/100),
+      fig:flow({eta:e/100, zu:"?", ab:`${nf(P)} kW`, eta_t:`${e} %`, what:"aus dem Netz"}),
+      steps:STEP("Typenschild = abgegebene Leistung (Bemessungsleistung)", `${PZ} = ${PA} / η = ${nf(P)} kW / ${dz(e)}`, `${PZ} = ${show(P/(e/100))} kW`),
+      traps:[{v:P, m:"Auf dem Typenschild steht die abgegebene Leistung. Aufgenommen wird mehr: P<sub>zu</sub> = P<sub>ab</sub> / η."},{v:P*e/100, m:"Sie haben mit η multipliziert. Aus dem Netz wird mehr bezogen: durch η teilen."}]}; },
+  function fehlerMC(){ const F = fbFall(), typ = Math.random()<0.2 ? "none" : pick(["mult","pct","bez"]);
+    return {kind:"mc", ctx:"Fehlersuche", q:`Ein Motor gibt <b>${nf(F.P)} kW</b> ab und hat <b>η = ${F.e} %</b>. ${F.name} berechnet die aufgenommene Leistung so. Was stimmt nicht?`,
+      given:fbRechnung(F,typ).txt, opts:Object.keys(FB).map(k=>[FB[k],k===typ]), expl:fbErkl(F,typ), steps:STEP("Richtige Rechnung:", ...fbWeg(F))}; },
+  function fehlerNum(){ const F = fbFall(), typ = pick(["mult","pct","bez"]);
+    return {kind:"num", ctx:"Rechnung korrigieren", q:`Ein Motor gibt <b>${nf(F.P)} kW</b> ab und hat <b>η = ${F.e} %</b>. In der Rechnung von ${F.name} steckt ein Fehler. Wie gross ist die aufgenommene Leistung richtig?`,
+      given:fbRechnung(F,typ).txt, unit:"kW", ok:F.P/(F.e/100), steps:STEP(`Fehler: ${FB[typ]}.`, ...fbWeg(F)),
+      traps:[{v:fbRechnung(F,typ).v, m:"Das ist das Resultat der fehlerhaften Rechnung."}]}; },
+  function plausibel(){ const Pa = pick([3,4,5.5,7.5]), e = pick([82,85,88]), Pz = +(Pa/(e/100)).toFixed(2), w = Pz/Pa;
+    return {kind:"mc", ctx:"Plausibel?", q:`Für einen Motor mit ${PZ} = ${nf(Pz,2)} kW und ${PA} = ${nf(Pa)} kW erhält ein Kollege <b>η = ${nf(w,2)}</b>. Was ist passiert?`,
+      opts:[[`Er hat ${PZ} und ${PA} im Bruch vertauscht.`,true],["Der Motor arbeitet besonders verlustarm.",false],[`Er hätte das Resultat in Prozent angeben müssen.`,false],["Er hat die Verluste doppelt abgezogen.",false]],
+      expl:`η > 1 ist unmöglich. Richtig: η = ${PA} / ${PZ} = ${nf(Pa)} kW / ${nf(Pz,2)} kW = ${nf(Pa/Pz,3)} (${pc(Pa/Pz*100)}).`}; },
+  function druckleitung(){ const v = pick([3,4,5,6,8]), t = pick([85,88,90,92]), g = pick([90,92,94,96]), e = (100-v)*t*g/10000;
+    return {kind:"num", ctx:"Wasserkraftwerk", q:`Hochdruckkraftwerk: In der Druckleitung gehen <b>${v} %</b> verloren, die Turbine hat <b>η = ${t} %</b>, der Generator <b>η = ${g} %</b>. Gesamtwirkungsgrad?`, ...PCT, ok:e,
+      fig:chain([["Druckleitung",`${v} % Verlust`],["Turbine",`η = ${t} %`],["Generator",`η = ${g} %`]],"Wasser","elektrisch"),
+      steps:STEP(`${v} % Verluste → η<sub>L</sub> = ${dz(100-v)}`, `${ET} = ${dz(100-v)} · ${dz(t)} · ${dz(g)} = ${nf(e/100,4)}`, `${ET} = ${pc(e)}`),
+      traps:[{v:v*t*g/10000, m:`${v} % Verluste heisst: Die Leitung hat den Wirkungsgrad ${dz(100-v)}, nicht ${dz(v)}.`},{v:t*g/100, m:"Die Verluste der Druckleitung fehlen: Faktor η_L dazunehmen."}]}; }
+];
+
+/* ===== Stufe 4: Meister Stromerlike – Transfer, kombiniert mit Kosten ===== */
+const X = [
+  function kosten(){ const P = pick([4,5.5,6,7.5,11]), e = pick([80,82,84,86,88]), h = pick([6,7,8,9]), T = pick([20,22,25,27,30]), Pz = P/(e/100), K = Pz*h*T/100;
+    return {kind:"num", ctx:"Kosten", q:`Ein <b>${nf(P)}-kW</b>-Motor mit <b>η = ${e} %</b> läuft an einem Arbeitstag <b>${h} Stunden</b> unter Volllast. Tarif <b>${T} Rp./kWh</b>. Energiekosten für diesen Tag?`, unit:"Fr.", ok:K, abs:0.005,
+      fig:flow({eta:e/100, zu:"?", ab:`${nf(P)} kW`, eta_t:`${e} %`, what:"aus dem Netz"}),
+      steps:STEP(`${PZ} = ${PA} / η = ${nf(P)} kW / ${dz(e)} = ${nf(Pz,3)} kW`, `K = ${PZ} · t · Ta = ${nf(Pz,3)} kW · ${h} h · ${fr(T/100)} Fr./kWh`, `K = ${fr(K)} Fr.`),
+      traps:[{v:P*h*T/100, m:"Bezahlt wird die aufgenommene Leistung, nicht die Typenschildleistung: zuerst P<sub>zu</sub> = P<sub>ab</sub> / η."},{v:P*e/100*h*T/100, m:"Mit η multipliziert: Die aufgenommene Leistung ist grösser, also durch η teilen."}]}; },
+  function motoren(){ const n = pick([2,3,4]), P = pick([7.5,11,15,18.5]), h = pick([4,5,6,8]), e = pick([78,80,82,85]), T = pick([20,23,25,28,30]), Pz = n*P/(e/100), K = Pz*h*T/100;
+    return {kind:"num", ctx:"Werkstatt", q:`${["","","Zwei","Drei","Vier"][n]} <b>${nf(P)}-kW</b>-Motoren laufen täglich <b>${h} h</b> unter Volllast, <b>η = ${e} %</b>, Tarif <b>${T} Rp./kWh</b>. Tägliche Energiekosten?`, unit:"Fr.", ok:K, abs:0.005,
+      steps:STEP(`${PZ} = ${n} · ${nf(P)} kW / ${dz(e)} = ${nf(Pz,3)} kW`, `K = ${nf(Pz,3)} kW · ${h} h · ${fr(T/100)} Fr./kWh`, `K = ${fr(K)} Fr.`),
+      traps:[{v:K/n, m:`Das gilt für einen Motor. Es sind ${n} Motoren.`},{v:n*P*h*T/100, m:"Bezahlt wird die aufgenommene Leistung: durch η teilen."}]}; },
+  function pumpeMotor(){ const Pa = pick([1.8,2.2,2.36,2.8,3.2]), p = pick([62,65,67,70,72]), m = pick([0.8,0.82,0.85,0.88]), PaM = Pa/(p/100), Pz = +(PaM/m).toFixed(2), eM = PaM/Pz*100;
+    return {kind:"num", ctx:"Pumpenanlage", q:`Eine Pumpe gibt <b>${nf(Pa)} kW</b> ab (<b>η = ${p} %</b>). Ihr Antriebsmotor nimmt <b>${nf(Pz,2)} kW</b> aus dem Netz auf. Wie gross ist der Wirkungsgrad des Motors?`, ...PCT, ok:eM,
+      fig:chain([["Motor","?"],["Pumpe",`η = ${p} %`]],`${nf(Pz,2)} kW`,`${nf(Pa)} kW`),
+      steps:STEP(`${PA} Motor = ${PZ} Pumpe = ${nf(Pa)} kW / ${dz(p)} = ${nf(PaM,3)} kW`, `η<sub>M</sub> = ${nf(PaM,3)} kW / ${nf(Pz,2)} kW`, `η<sub>M</sub> = ${pc(eM)}`),
+      traps:[{v:Pa/Pz*100, m:"Das ist der Gesamtwirkungsgrad. Für den Motor zuerst seine abgegebene Leistung bestimmen: P<sub>ab,M</sub> = P<sub>ab,P</sub> / η<sub>P</sub>."}]}; },
+  function generator(){ const g = pick([78,81,84,87,90]), Pa = pick([5.5,7.5,9.1,11]), Pz = +(Pa/pick([0.78,0.81,0.84,0.87])).toFixed(1), PG = Pa*g/100, e = PG/Pz*100;
+    return {kind:"num", ctx:"Motor-Generator", q:`Ein Motor nimmt <b>${nf(Pz,1)} kW</b> vom Netz auf und gibt <b>${nf(Pa)} kW</b> an einen Generator ab (<b>η = ${g} %</b>). Wie gross ist der Gesamtwirkungsgrad?`, ...PCT, ok:e,
+      fig:chain([["Motor","?"],["Generator",`η = ${g} %`]],`${nf(Pz,1)} kW`,"elektrisch"),
+      steps:STEP(`${PA} Generator = ${nf(Pa)} kW · ${dz(g)} = ${nf(PG,3)} kW`, `${ET} = ${nf(PG,3)} kW / ${nf(Pz,1)} kW`, `${ET} = ${pc(e)}  (Kontrolle: η<sub>M</sub> · η<sub>G</sub>)`),
+      traps:[{v:Pa/Pz*100, m:"Das ist nur der Motorwirkungsgrad. Der Generator hat auch Verluste."}]}; },
+  function kraftwerk(){ const k = pick([80,84,86,88,90]), t = pick([35,38,40,42]), g = pick([96,97,98,99]), n = pick([90,92,95,97]), e = k*t*g*n/1e6;
+    return {kind:"num", ctx:"Thermisches Kraftwerk", q:`Dampfkessel <b>${k} %</b>, Dampfturbine <b>${dz(t)}</b>, Getriebe <b>${g} %</b>, Generator <b>${dz(n)}</b>. Wie viel Prozent der thermischen Energie werden elektrische Energie?`, ...PCT, ok:e,
+      fig:chain([["Kessel",`${k} %`],["Turbine",dz(t)],["Getriebe",`${g} %`],["Generator",dz(n)]],"thermisch","elektrisch"),
+      steps:STEP(`${ET} = η₁ · η₂ · η₃ · η₄`, `${ET} = ${dz(k)} · ${dz(t)} · ${dz(g)} · ${dz(n)} = ${nf(e/100,4)}`, `${ET} = ${pc(e)}`)}; },
+  function trafoKosten(){ const P = pick([400,630,1000,1600]), e = pick([98,98.5,99]), T = pick([12,15,18]), Pv = P/(e/100)-P, K = Pv*24*T/100;
+    return {kind:"num", ctx:"Verlustkosten", q:`Ein Transformator in der Trafostation gibt dauernd <b>${nf(P)} kW</b> ab, <b>η = ${nf(e,1)} %</b>. Was kosten seine Verluste an einem Tag (24 h) bei <b>${T} Rp./kWh</b>?`, unit:"Fr.", ok:K, rel:0.002, abs:0.005,
+      steps:STEP(`${PZ} = ${nf(P)} kW / ${nf(e/100,4)} = ${nf(P/(e/100),2)} kW`, `${PV} = ${nf(P/(e/100),2)} kW − ${nf(P)} kW = ${nf(Pv,2)} kW`, `K = ${nf(Pv,2)} kW · 24 h · ${fr(T/100)} Fr./kWh`, `K = ${fr(K)} Fr.`),
+      traps:[{v:P*(100-e)/100*24*T/100, m:"Die Verluste beziehen sich auf die aufgenommene Leistung: zuerst P<sub>zu</sub> = P<sub>ab</sub> / η."},{v:P/(e/100)*24*T/100, m:"Das sind die Kosten der ganzen aufgenommenen Energie. Gefragt sind nur die Verluste."}]}; },
+  function motorTausch(){ const [P,e1,e2] = pick([[3,81.5,87.7],[4,83.1,88.6],[5.5,84.7,89.6],[7.5,86,90.4],[11,87.6,91.4]]), t = pick([2000,3000,4000,6000]), T = pick([20,22,25,27,30]);   // IE1/IE3, 4-polig, IEC 60034-30-1
+    const K1 = P/(e1/100)*t*T/100, K2 = P/(e2/100)*t*T/100;
+    return {kind:"num", ctx:"Motor ersetzen", q:`Ein Pumpenantrieb braucht <b>${nf(P)} kW</b> an der Welle und läuft <b>${nf(t)} h pro Jahr</b>. Der alte Motor (Effizienzklasse IE1) hat <b>η = ${nf(e1,1)} %</b>, der neue (IE3) <b>η = ${nf(e2,1)} %</b>. Tarif <b>${T} Rp./kWh</b>. Wie viel spart der neue Motor pro Jahr?`, unit:"Fr.", ok:K1-K2, abs:0.005,
+      steps:STEP(`alt: ${PZ} = ${nf(P)} kW / ${dz(e1)} = ${nf(P/(e1/100),3)} kW → K = ${fr(K1)} Fr.`, `neu: ${PZ} = ${nf(P)} kW / ${dz(e2)} = ${nf(P/(e2/100),3)} kW → K = ${fr(K2)} Fr.`, `Einsparung = ${fr(K1)} Fr. − ${fr(K2)} Fr.`, `Einsparung = ${fr(K1-K2)} Fr.`),
+      traps:[{v:K1, m:"Das sind die Kosten mit dem alten Motor. Gefragt ist die Differenz alt − neu."},{v:K2, m:"Das sind die Kosten mit dem neuen Motor. Gefragt ist die Differenz alt − neu."}]}; },
+  function ueberlegen(){ if(Math.random()<0.6){ const [a,b] = pick([[80,90],[70,90],[95,80],[85,90],[92,95]]);
+      const f = x => pc(x, x%1 ? 1 : 0);
+      return {kind:"mc", ctx:"Überlegen", q:`Zwei Wandler mit <b>η = ${a} %</b> und <b>η = ${b} %</b> arbeiten hintereinander. Wie gross ist der Gesamtwirkungsgrad?`,
+        opts:[[f(a*b/100),true],[f((a+b)/2),false],[f(Math.min(a,b)),false],[f(a+b-100),false]],
+        expl:`${ET} = η₁ · η₂ = ${dz(a)} · ${dz(b)} = ${nf(a*b/10000,4)} = ${f(a*b/100)}. Jeder Wandler verliert einen Teil dessen, was er vom vorherigen bekommt.`}; }
+    return {kind:"mc", ctx:"Überlegen", q:"Mehrere Wandler arbeiten hintereinander. Was gilt für den Gesamtwirkungsgrad?",
+      opts:[["Er ist kleiner als der kleinste Einzelwirkungsgrad.",true],["Er ist gleich dem kleinsten Einzelwirkungsgrad.",false],["Er ist gleich dem Mittelwert aller Einzelwirkungsgrade.",false],["Er ist grösser, weil sich die Wandler ergänzen.",false]],
+      expl:"η_tot = η₁ · η₂ · … Jeder Faktor ist kleiner als 1, darum wird das Produkt mit jedem weiteren Wandler kleiner."}; }
+];
+
+/* ===== Ergänzungen Fassung 2 ===== */
+{ const i = L.findIndex(f=>f.name==="nutzverlust"), alt = L[i];
+  L[i] = function nutzverlust(){ const q = alt(); q.opts = q.opts.concat([["gespeicherte Energie für später",false]]); return q; }; }
+L.push(function verlustL(){ const zu = pick([200,400,500,800,1000,1500,2000]), e = pick([60,75,80,85,90]), ab = zu*e/100, ok = zu-ab;
+  return {kind:"num", ctx:"Verlustleistung", q:`Ein Motor nimmt <b>${nf(zu)} W</b> auf und gibt <b>${nf(ab)} W</b> ab. Wie gross ist die Verlustleistung?`, unit:"W", ok,
+    fig:flow({eta:e/100, zu:`${nf(zu)} W`, ab:`${nf(ab)} W`, v:"?", what:"elektrische Leistung"}),
+    steps:STEP(`${PV} = ${PZ} − ${PA}`, `${PV} = ${nf(zu)} W − ${nf(ab)} W`, `${PV} = ${nf(ok)} W`), traps:[{v:zu+ab, m:"Die Verluste sind die Differenz, nicht die Summe."},{v:ab/zu*100, m:"Das ist der Wirkungsgrad in Prozent. Gefragt ist die Verlustleistung in Watt."}].filter(x=>Math.abs(x.v-ok)>ok*0.02)}; });
+L.push(function etaL(){ const zu = pick([100,200,400,500,1000,2000]), e = pick([40,50,60,75,80,90,95]), ab = zu*e/100;
+  return {kind:"num", ctx:"Wirkungsgrad", q:`Ein Gerät nimmt <b>${nf(zu)} W</b> auf und gibt <b>${nf(ab)} W</b> als Nutzleistung ab. Wie gross ist der Wirkungsgrad in Prozent?`, ...PCT, ok:e,
+    steps:STEP(`η = ${PA} / ${PZ}`, `η = ${nf(ab)} W / ${nf(zu)} W = ${dz(e)}`, `η = ${e} %`), traps:[{v:100-e, m:"Das ist der Verlustanteil. Der Wirkungsgrad ist abgegeben durch zugeführt."},{v:zu/ab*100, m:"Bruch umgekehrt: abgegeben durch zugeführt, η ist kleiner als 100 %."}].filter(x=>Math.abs(x.v-e)>1)}; });
+L.push(function nutzanteil(){ const zu = pick([200,400,500,800,1000,2000]), e = pick([20,25,50,75,80,90]), ok = zu*e/100;
+  return {kind:"num", ctx:"Nutzleistung", q:`Einem Gerät werden <b>${nf(zu)} W</b> zugeführt. <b>${e} %</b> davon werden zu Nutzleistung. Wie gross ist die abgegebene Nutzleistung?`, unit:"W", ok,
+    steps:STEP(`${PA} = ${PZ} · η`, `${PA} = ${nf(zu)} W · ${dz(e)}`, `${PA} = ${nf(ok)} W`), traps:[{v:zu-ok, m:"Das sind die Verluste. Gefragt ist die Nutzleistung."}].filter(x=>Math.abs(x.v-ok)>ok*0.02)}; });
+L.push(function vergleichL(){ const a = pick([70,75,80,85]), b = a+pick([5,8,10,12]), z = Math.random()<0.5;
+  return {kind:"mc", ctx:"Vergleich", q:`Motor A hat einen Wirkungsgrad von ${a} %, Motor B von ${b} %. Beide geben die gleiche Leistung an der Welle ab. Welche Aussage stimmt?`,
+    opts:z?[["Motor B nimmt weniger Leistung aus dem Netz auf.",true],["Motor A nimmt weniger Leistung aus dem Netz auf.",false],["Beide nehmen gleich viel Leistung aus dem Netz auf.",false],["Motor B gibt mehr Verlustwärme an die Umgebung ab.",false]]
+          :[["Motor A hat die grösseren Verluste.",true],["Motor B hat die grösseren Verluste.",false],["Beide haben gleich grosse Verluste.",false],["Motor A nimmt weniger Leistung aus dem Netz auf.",false]],
+    expl:`${PZ} = ${PA} / η: Bei gleicher abgegebener Leistung braucht der Motor mit dem besseren Wirkungsgrad (B, ${b} %) weniger zugeführte Leistung und hat kleinere Verluste.`}; });
+
+const STAGES = [
+  {name:"Lehrling", what:"Grundwissen: Definition, Nutz- und Verlustenergie, Typenschild, Prozent und Dezimalzahl.", pool:L, color:"#8a6d3b"},
+  {name:"Monteur", what:"Anwenden: η, P<sub>zu</sub>, P<sub>ab</sub>, Verluste und Gesamtwirkungsgrad berechnen.", pool:M, color:"#2f6fe0"},
+  {name:"Stromerprofi", what:"Praxisfälle: Motoren und Transformatoren, Fehler in Rechnungen finden, Werte prüfen.", pool:S, color:"#6741d9"},
+  {name:"Meister Stromerlike", what:"Transfer: Energiekosten mit Wirkungsgrad, Anlagen mit mehreren Wandlern, Motortausch.", pool:X, color:"#b8860b"}
+];
+
+const INTRO = `<div class="eyebrow">Wirkungsgrad · ES1 Übungen 38–57</div>
+    <h2>Energiefluss: Wo bleibt die Energie?</h2>
+    <p>Ihr Berufsbildner vergleicht Lampen, Motoren und Transformatoren. Sie verfolgen die Energie vom Eingang bis zum Nutzen und finden heraus, wie viel unterwegs als Wärme verloren geht.</p>
+    <div class="fig" style="max-width:420px">${flow({eta:0.8, zu:"100 %", ab:"80 %", v:"20 %", what:"zugeführt"})}</div>
+    <p class="muted" style="font-size:.9rem">Je breiter der Pfeil, desto mehr Leistung: grün = Nutzen, rot = Verluste.</p>`;
+const FORMELN = `<p class="muted">Theoriebuch Elektrotechnik, Kapitel 3, Seiten ET3.14–3.16</p>
+  <table><tr><td>η = W<sub>ab</sub> / W<sub>zu</sub></td><td>= P<sub>ab</sub> / P<sub>zu</sub> (abgegeben durch zugeführt)</td></tr>
+  <tr><td>P<sub>zu</sub> = P<sub>ab</sub> / η</td><td>aufgenommene Leistung (grösser als P<sub>ab</sub>)</td></tr>
+  <tr><td>P<sub>ab</sub> = P<sub>zu</sub> · η</td><td>abgegebene Leistung (Nutzen)</td></tr>
+  <tr><td>P<sub>v</sub> = P<sub>zu</sub> − P<sub>ab</sub></td><td>Verlustleistung, meist Wärme</td></tr>
+  <tr><td>η<sub>tot</sub> = η₁ · η₂ · η₃ …</td><td>mehrere Wandler hintereinander</td></tr>
+  <tr><td>η &lt; 1</td><td>immer kleiner als 1 bzw. 100 %</td></tr>
+  <tr><td>85 % = 0,85</td><td>in Formeln die Dezimalzahl einsetzen</td></tr>
+  <tr><td>5 % Verluste</td><td>→ η = 0,95</td></tr>
+  <tr><td>Typenschild</td><td>Bemessungsleistung = abgegebene Leistung des Motors</td></tr>
+  <tr><td>Kosten</td><td>K = P<sub>zu</sub> · t · Ta (bezahlt wird die aufgenommene Energie)</td></tr></table>`;
+
+/* Selbstprüfung für den Test: Fehlersuche-Rechnungen */
+function selfcheck(){ const e = [];
+  for(let k=0;k<300;k++){ const F = fbFall(), r = F.P/(F.e/100);
+    ["mult","pct","bez"].forEach(t=>{ const v = fbRechnung(F,t).v; if(Math.abs(v-r) <= r*0.01) e.push(`Fehlertyp ${t} kaum von richtig zu unterscheiden (${v} / ${r})`); });
+    if(Math.abs(fbRechnung(F,"none").v - r) > 1e-9) e.push("none weicht ab"); }
+  return e; }
+const TESTHOOK = {selfcheck};
+
+/* ===== ENDE INHALT ===== */
+/* ---------- Abzeichen (SVG) ---------- */
+function badge(i, state){
+  const c = state==="locked" ? "var(--idle)" : STAGES[i].color;
+  const stars = Array.from({length:i+1},(_,k)=>{ const x = 30 + (k-(i)/2)*11; return `<path d="M${x} 49 l2 4 4.4.6-3.2 3 .8 4.4-4-2.1-4 2.1.8-4.4-3.2-3 4.4-.6z" fill="${state==="done"?"#f2c230":"var(--paper)"}" stroke="${c}" stroke-width="1"/>`; }).join("");
+  const lock = state==="locked" ? `<rect x="22" y="22" width="16" height="13" rx="2" fill="var(--paper)"/><path d="M25 22v-4a5 5 0 0 1 10 0v4" fill="none" stroke="var(--paper)" stroke-width="3"/>` :
+    `<path d="M33 11 L21 32 h8 l-3 15 L39 25 h-8 z" fill="${state==="done"?"#f2c230":"var(--paper)"}"/>`;
+  return `<svg class="badge" viewBox="0 0 60 64" aria-hidden="true"><circle cx="30" cy="29" r="26" fill="${c}"/><circle cx="30" cy="29" r="21" fill="none" stroke="var(--paper)" stroke-opacity=".5" stroke-width="1.5"/>${lock}${stars}</svg>`;
+}
+
+/* ---------- Speicher ---------- */
+let canSave = true;
+const blank = () => ({v:1, best:[0,0,0,0], passed:[false,false,false,false], rounds:[0,0,0,0], streak:0, streakBest:0, solved:0, answered:0});
+let P = blank();
+function load(){
+  try{ const raw = localStorage.getItem(STORE); if(raw){ const d = JSON.parse(raw); if(d && d.v===1) P = Object.assign(blank(), d); } }
+  catch(e){ canSave = false; }
+  try{ localStorage.setItem(STORE+"-t","1"); localStorage.removeItem(STORE+"-t"); }catch(e){ canSave = false; }
+}
+function save(){ if(!canSave) return; try{ localStorage.setItem(STORE, JSON.stringify(P)); }catch(e){ canSave = false; } }
+const unlocked = i => i===0 || P.passed[i-1];
+const topStage = () => { let t = 0; for(let i=0;i<4;i++) if(unlocked(i)) t = i; return t; };
+
+/* ---------- Kopfzeile ---------- */
+function head(){
+  $("vRank").textContent = P.passed[3] ? "Meister Stromerlike ✓" : STAGES[topStage()].name;
+  $("vStreak").textContent = P.streak; $("vRecord").textContent = P.streakBest;
+  $("cStreak").classList.toggle("hot", P.streak>=5);
+}
+
+/* ---------- Übersicht ---------- */
+function home(){
+  G = null; head();
+  const passedN = P.passed.filter(Boolean).length;
+  let h = "";
+  if(!canSave) h += `<div class="banner">Ihr Browser speichert den Fortschritt nicht (z. B. privates Fenster). Sie können trotzdem üben; nach dem Schliessen beginnt alles von vorne.</div>`;
+  h += `<section class="card">${String(INTRO).replace(/<svg[\s\S]*?<\/svg>|[\s\S]+?(?=<svg|$)/g, m => m.startsWith("<svg") ? m : idx(m))}
+    <p class="muted">Jede Runde hat ${ROUND} Aufgaben mit neuen Zahlen. Ab ${Math.round(ROUND*PASS)} richtigen Antworten (${PASS*100} %) öffnet sich die nächste Stufe. Fehler kosten nichts – Sie können jede Stufe so oft spielen, wie Sie möchten. Rechnen Sie mit Taschenrechner und Papier: zuerst die Formel, dann die Zahlen mit Einheiten.</p>
+    <h3 style="margin-top:12px">Gesamtfortschritt: ${passedN} von 4 Stufen</h3>
+    <div class="bar ok"><i style="width:${passedN*25}%"></i></div></section>`;
+  h += `<section class="stages">` + STAGES.map((s,i)=>{
+    const st = P.passed[i] ? "done" : unlocked(i) ? "open" : "locked";
+    const lbl = st==="done" ? `<span class="state ok">✓ geschafft</span>` : st==="open" ? `<span class="state open">offen</span>` : `<span class="state locked">🔒 ab 80 % in «${STAGES[i-1].name}»</span>`;
+    const best = P.rounds[i] ? `Bestes Ergebnis: <b>${Math.round(P.best[i]*100)} %</b> · ${P.rounds[i]} Runde${P.rounds[i]>1?"n":""}` : "Noch nicht gespielt";
+    return `<article class="stage ${st}">
+      <div class="stage-head">${badge(i,st)}<div><div class="no">Stufe ${i+1}</div><h4>${s.name}</h4>${lbl}</div></div>
+      <div class="what">${s.what}</div>
+      <div class="best">${best}</div>
+      <div class="bar${P.passed[i]?" ok":""}"><i style="width:${Math.round(P.best[i]*100)}%"></i><span class="mark" style="left:80%"></span></div>
+      <button class="btn ${st==="locked"?"":"primary"}" type="button" data-play="${i}" ${st==="locked"?"disabled":""}>${P.rounds[i] ? "Nochmals spielen" : "Starten"}</button>
+    </article>`; }).join("") + `</section>`;
+  h += `<section class="card"><h3>Ihre Rekorde</h3><div class="stats">
+    <div class="stat"><b>${P.streakBest}</b><span>längste Serie richtiger Antworten</span></div>
+    <div class="stat"><b>${P.solved}</b><span>richtig gelöste Aufgaben</span></div>
+    <div class="stat"><b>${P.rounds.reduce((a,b)=>a+b,0)}</b><span>gespielte Runden</span></div>
+    <div class="stat"><b>${P.answered ? Math.round(P.solved/P.answered*100) : 0} %</b><span>Trefferquote gesamt</span></div></div></section>`;
+  $("app").innerHTML = h;
+  $("app").querySelectorAll("[data-play]").forEach(b => b.onclick = () => start(+b.dataset.play));
+  window.scrollTo(0,0);
+}
+
+/* ---------- Runde ---------- */
+let G = null;   // {stage, qs[], i, res[], picked, answered}
+/* Formelzeichen mit Index sauber setzen: R1 → R mit tiefgestellter 1 (nur im Text, nicht in Bildern) */
+function idx(s){ return typeof s==="string" ? s.replace(/(<[^>]*>)|\b([RIUP])(\d)\b/g, (m,tag,a,b)=> tag ? tag : `${a}<sub>${b}</sub>`) : s; }
+function indexed(q){ q.q = idx(q.q); q.given = idx(q.given); q.expl = idx(q.expl); if(q.steps) q.steps = q.steps.map(idx); if(q.opts) q.opts = q.opts.map(o=>[idx(o[0]),o[1]]); if(q.traps) q.traps = q.traps.map(t=>Object.assign({},t,{m:idx(t.m)})); return q; }
+function makeRound(i){
+  /* Keine Frage zweimal pro Runde: Schlüssel = Fragetext + Bild. Aufgabenarten werden reihum verwendet;
+     kann eine Art keine neue Frage mehr liefern, kommt eine andere an die Reihe. */
+  const pool = STAGES[i].pool, seen = new Set(), out = [], cnt = pool.map(()=>0);
+  const tryGen = k => { for(let t=0;t<30;t++){ const q = pool[k](); if(!seen.has(qKey(q))) return q; } return null; };
+  let last = -1;
+  while(out.length<ROUND){
+    const cand = shuffle(pool.map((_,k)=>k)).sort((a,b)=>cnt[a]-cnt[b]);
+    let q = null, k = -1;
+    for(const c of cand){ if(c===last && cand.length>1) continue; q = tryGen(c); if(q){ k = c; break; } }
+    if(!q) for(const c of cand){ q = tryGen(c); if(q){ k = c; break; } }
+    if(!q){ k = cand[0]; q = pool[k](); }
+    seen.add(qKey(q)); cnt[k]++; last = k; q.gen = pool[k].name; if(q.kind==="mc") q.opts = shuffle(q.opts); out.push(indexed(q));
+  }
+  return out;
+}
+function qKey(q){ return (String(q.q).replace(/<[^>]+>/g,"")+"|"+(q.fig||"")).replace(/\s+/g," ").trim(); }
+function start(i){
+  if(!unlocked(i)) return;
+  G = {stage:i, qs:makeRound(i), i:0, res:[], given:[], picked:null, answered:false};
+  play();
+}
+function dots(){
+  return `<div class="dots" aria-label="Fortschritt in der Runde">` + G.qs.map((_,k)=>{
+    const c = k<G.res.length ? (G.res[k]?"r":"w") : k===G.i ? "now" : "";
+    return `<span class="dot ${c}">${k<G.res.length?(G.res[k]?"✓":"✗"):k+1}</span>`; }).join("") + `</div>`;
+}
+function play(){
+  head();
+  const q = G.qs[G.i], s = STAGES[G.stage];
+  let h = `<section class="card"><div class="playhead"><div><div class="eyebrow">Stufe ${G.stage+1} · ${s.name}</div><b>Aufgabe ${G.i+1} von ${ROUND}</b></div>${dots()}</div>
+    <div class="bar" style="margin-top:10px"><i style="width:${G.i/ROUND*100}%"></i></div></section>
+    <section class="card" id="qcard"><span class="ctx">${esc(q.ctx)}</span>
+    <div class="qtext">${q.q}</div>`;
+  if(q.given) h += `<div class="given">${q.given}</div>`;
+  if(q.fig) h += `<div class="fig">${q.fig}</div>`;
+  if(q.kind==="num"){
+    h += `<form class="answer" id="fAns" autocomplete="off"><label for="inp" class="muted" style="width:100%;font-size:.9rem">Ihr Resultat</label>
+      <input id="inp" inputmode="decimal" enterkeyhint="done" aria-describedby="unitL"> <span class="unit" id="unitL">${esc(q.unit)}</span>
+      <button class="btn primary" type="submit" id="bCheck">Prüfen</button></form><div id="msg" class="warnline" role="status"></div>`;
+  } else {
+    h += `<div class="opts" role="group">` + q.opts.map((o,k)=>`<button class="opt" type="button" data-o="${k}">${o[0]}</button>`).join("") + `</div>
+      <div class="row" style="margin-top:10px"><button class="btn primary" type="button" id="bCheck" disabled>Prüfen</button></div>`;
+  }
+  h += `</section><div id="fbBox" aria-live="polite"></div>
+    <div class="row"><button class="btn small" type="button" id="bQuit">Runde abbrechen</button></div>`;
+  $("app").innerHTML = h;
+  G.picked = null; G.answered = false;
+  if(q.kind==="num"){
+    $("fAns").onsubmit = e => { e.preventDefault(); check(); };
+    setTimeout(()=>{ try{ $("inp").focus({preventScroll:true}); }catch(e){} }, 30);
+  } else {
+    $("app").querySelectorAll("[data-o]").forEach(b => b.onclick = () => {
+      if(G.answered) return; G.picked = +b.dataset.o;
+      $("app").querySelectorAll("[data-o]").forEach(x => x.classList.toggle("sel", x===b));
+      $("bCheck").disabled = false; });
+    $("bCheck").onclick = check;
+  }
+  $("bQuit").onclick = () => { if(G.res.length===0 || confirmTwice($("bQuit"),"Wirklich abbrechen? Nochmals tippen")) home(); };
+}
+function confirmTwice(btn, txt){
+  if(btn.dataset.arm==="1") return true;
+  const old = btn.textContent; btn.dataset.arm = "1"; btn.textContent = txt;
+  setTimeout(()=>{ btn.dataset.arm = ""; btn.textContent = old; }, 4000);
+  return false;
+}
+const PRAISE = ["Richtig!","Genau!","Stimmt!","Sauber gerechnet!","Perfekt!","Bravo!"];
+function check(){
+  if(G.answered) return;
+  const q = G.qs[G.i]; let right, mine = "", diag = "";
+  if(q.kind==="num"){
+    const x = parseNum($("inp").value, q.unit);
+    if(!isFinite(x)){ $("msg").textContent = "Bitte geben Sie eine Zahl ein, z. B. 1,25 (ohne Einheit)."; $("inp").classList.add("shake"); setTimeout(()=>$("inp").classList.remove("shake"),600); return; }
+    right = isRight(x, q); mine = nf(x,6)+" "+q.unit; if(!right) diag = diagnose(x, q);
+    $("inp").disabled = true; $("bCheck").disabled = true; $("msg").textContent = "";
+  } else {
+    if(G.picked===null) return;
+    right = q.opts[G.picked][1]; mine = q.opts[G.picked][0];
+    $("app").querySelectorAll("[data-o]").forEach((b,k) => { b.disabled = true; if(q.opts[k][1]) b.classList.add("right"); else if(k===G.picked) b.classList.add("wrong"); });
+    $("bCheck").disabled = true;
+  }
+  G.answered = true; G.res.push(right); G.given.push(mine);
+  let rec = false;
+  P.answered++; if(right){ P.solved++; P.streak++; if(P.streak>P.streakBest){ P.streakBest = P.streak; rec = true; } } else P.streak = 0;
+  save(); head();
+  const sol = q.kind==="num" ? `<b>${show(q.ok,q.unit)} ${esc(q.unit)}</b>` : "";
+  let f = `<div class="fb ${right?"r":"w"}">`;
+  if(right){
+    f += `<h3>✓ ${pick(PRAISE)}</h3>${P.streak>=3?`<p>⚡ ${P.streak} richtige Antworten in Folge${rec?" – neuer Rekord!":""}</p>`:""}`;
+    if(q.kind==="num") f += `<p>Lösung: ${sol}</p>`;
+    else if(q.expl) f += `<p>${q.expl}</p>`;
+  } else {
+    f += `<h3>Noch nicht ganz.</h3>`;
+    if(q.kind==="num") f += `<p>Ihre Antwort: ${esc(mine)} · richtig ist ${sol}</p>`;
+    if(diag) f += `<p class="diag">${diag}</p>`;
+    if(q.kind==="mc") f += `<p>Richtig ist: <b>${q.opts.find(o=>o[1])[0]}</b></p>`;
+    if(q.kind==="mc" && q.expl) f += `<div class="way"><div class="lbl">Erklärung</div><p style="margin:2px 0">${q.expl}</p></div>`;
+    f += `<p class="muted">Kein Problem – genau so lernt man. Schauen Sie den Lösungsweg an.</p>`;
+  }
+  if(q.steps && (!right || q.kind==="num")) f += `<div class="way"><div class="lbl">Lösungsweg</div>` + q.steps.map((s,k)=>`<div class="${k===q.steps.length-1?"res":""}">${s}</div>`).join("") + `</div>`;
+  f += `<div class="row" style="margin-top:12px"><button class="btn primary" type="button" id="bNext">${G.i+1<ROUND?"Weiter":"Zur Auswertung"}</button></div></div>`;
+  $("fbBox").innerHTML = f;
+  const dEl = document.querySelector(".dots"); if(dEl) dEl.outerHTML = dots();
+  $("bNext").onclick = next;
+  setTimeout(()=>{ try{ $("bNext").focus({preventScroll:true}); $("fbBox").scrollIntoView({behavior:"smooth",block:"nearest"}); }catch(e){} }, 30);
+}
+function next(){ G.i++; if(G.i<ROUND) play(); else finish(); }
+
+/* ---------- Auswertung ---------- */
+function finish(){
+  const i = G.stage, n = G.res.filter(Boolean).length, pct = n/ROUND, need = Math.ceil(ROUND*PASS);
+  const firstPass = pct>=PASS && !P.passed[i], newBest = pct>P.best[i];
+  P.rounds[i]++; if(newBest) P.best[i] = pct; if(pct>=PASS) P.passed[i] = true; save(); head();
+  let msg;
+  if(pct===1) msg = "Alles richtig – hervorragend!";
+  else if(pct>=PASS) msg = "Stufe bestanden. Stark!";
+  else if(n>=need-2) msg = `Knapp! Noch ${need-n} richtige mehr, dann ist die Stufe geschafft.`;
+  else msg = `Sie haben ${n} Aufgaben richtig. Schauen Sie die Lösungswege unten an und versuchen Sie es nochmals – mit neuen Zahlen.`;
+  let h = `<section class="card"><div class="eyebrow">Stufe ${i+1} · ${STAGES[i].name} · Auswertung</div>
+    <div class="row" style="gap:18px;margin:8px 0">${badge(i, P.passed[i]?"done":"open")}<div><div class="big">${n} / ${ROUND}</div><div class="muted">${Math.round(pct*100)} % richtig${newBest&&P.rounds[i]>1?" · neuer persönlicher Rekord!":""}</div></div></div>
+    <p><b>${msg}</b></p>
+    <div class="bar${pct>=PASS?" ok":""}"><i style="width:${pct*100}%"></i><span class="mark" style="left:80%"></span></div>
+    <p class="muted" style="font-size:.88rem">Die Linie zeigt die Aufstiegsgrenze von 80 %.</p>
+    <div class="row" style="margin-top:10px">
+      <button class="btn ${pct>=PASS&&i<3?"":"primary"}" type="button" id="bAgain">Nochmals (neue Zahlen)</button>
+      ${i<3 && P.passed[i] ? `<button class="btn primary" type="button" id="bNextStage">Weiter zu «${STAGES[i+1].name}»</button>` : ""}
+      <button class="btn" type="button" id="bHome">Zur Übersicht</button></div></section>
+    <section class="card"><h3>Ihre Runde im Überblick</h3><ul class="review">` +
+    G.qs.map((q,k)=>`<li><details><summary><span class="m ${G.res[k]?"r":"w"}">${G.res[k]?"✓":"✗"}</span><span>${k+1}. ${q.q.replace(/<[^>]+>/g,"")}</span></summary>
+      <div class="way"><div class="lbl">Ihre Antwort</div><div>${esc(String(G.given[k]).replace(/<[^>]+>/g,""))}</div>
+      <div class="lbl">Lösung</div>${q.kind==="num"?`<div class="res">${show(q.ok,q.unit)} ${esc(q.unit)}</div>`:`<div class="res">${q.opts.find(o=>o[1])[0]}</div>`}
+      ${(q.steps||[]).map(s=>`<div>${s}</div>`).join("")}</div></details></li>`).join("") + `</ul></section>`;
+  $("app").innerHTML = h; window.scrollTo(0,0);
+  $("bAgain").onclick = () => start(i);
+  $("bHome").onclick = home;
+  if($("bNextStage")) $("bNextStage").onclick = () => start(i+1);
+  if(firstPass) promote(i);
+}
+function promote(i){
+  const last = i===3;
+  openDlg(`<div class="up">${badge(i,"done")}<h2>${last?"Sie sind Meister Stromerlike!":"Aufstieg!"}</h2>
+    <p>${last?"Sie haben alle vier Stufen geschafft. Spielen Sie weiter, um Ihre Rekorde zu verbessern.":`Stufe «${STAGES[i].name}» geschafft. Neu offen: <b>${STAGES[i+1].name}</b>.`}</p>
+    <div class="row" style="justify-content:center;margin-top:12px">${last?"":`<button class="btn primary" type="button" id="dNext">${STAGES[i+1].name} starten</button>`}<button class="btn" type="button" id="dClose">Schliessen</button></div></div>`);
+  $("dClose").onclick = closeDlg; if($("dNext")) $("dNext").onclick = () => { closeDlg(); start(i+1); };
+  sparks();
+}
+function sparks(){
+  if(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const cols = ["#6741d9","#22884f","#f2c230","#2f6fe0","#c9372c"];
+  for(let k=0;k<40;k++){ const s = document.createElement("i"); s.className = "spark";
+    s.style.left = Math.random()*100+"vw"; s.style.top = (Math.random()*20-5)+"vh"; s.style.background = cols[k%cols.length];
+    s.style.animationDelay = Math.random()*.4+"s"; document.body.appendChild(s); setTimeout(()=>s.remove(), 2200); }
+}
+
+/* ---------- Dialoge ---------- */
+function openDlg(html){ $("dlg").innerHTML = html; $("ov").hidden = false; }
+function closeDlg(){ $("ov").hidden = true; }
+$("ov").onclick = e => { if(e.target===$("ov")) closeDlg(); };
+document.addEventListener("keydown", e => { if(e.key==="Escape" && !$("ov").hidden) closeDlg(); });
+$("bFormeln").onclick = () => { openDlg(`<h2>Formeln und Umrechnungen</h2>${idx(FORMELN)}
+  <p class="muted" style="margin-top:10px">Eingabe: Dezimalkomma oder Punkt, ohne Einheit. Rundungen auf dem Rechenweg werden akzeptiert (± 1 %).</p>
+  <div class="row" style="margin-top:10px"><button class="btn primary" type="button" id="dClose">Schliessen</button></div>`); $("dClose").onclick = closeDlg; };
+$("bReset").onclick = () => {
+  if(!confirmTwice($("bReset"),"Wirklich alles löschen? Nochmals tippen")) return;
+  P = blank(); save(); $("bReset").dataset.arm = ""; $("bReset").textContent = "Fortschritt zurücksetzen"; home();
+};
+
+/* ---------- Start ---------- */
+load(); home();
+/* Handy: Schrift in Bildern nie kleiner als ca. 9,3 px (sonst auf 10,5 px vergrössert). Reicht die Breite nicht, bleibt das Bild gross und lässt sich seitlich verschieben. */
+function fitFigs(){ document.querySelectorAll(".fig svg").forEach(svg => { const fig = svg.closest(".fig"), vb = svg.viewBox.baseVal; if(!vb || !vb.width) return;
+    let f = 99; svg.querySelectorAll("text").forEach(t => { if(t.textContent.trim()) f = Math.min(f, parseFloat(getComputedStyle(t).fontSize)||99); }); if(f>90) return;
+    const need = Math.ceil(vb.width*10.5/f), wide = vb.width*9.3/f > fig.clientWidth; svg.style.minWidth = wide ? need+"px" : "";
+    const nx = fig.nextElementSibling, has = nx && nx.classList.contains("figHint");
+    if(wide && !has) fig.insertAdjacentHTML("afterend", `<div class="figHint">↔ Bild seitlich verschieben</div>`); if(!wide && has) nx.remove(); }); }
+{ let pend = false; const run = () => { if(pend) return; pend = true; requestAnimationFrame(() => { pend = false; fitFigs(); }); };
+  new MutationObserver(run).observe(document.body, {childList:true, subtree:true}); addEventListener("resize", run); addEventListener("load", run); }
+window.__SPIEL = Object.assign({STAGES, isRight, diagnose, parseNum, show, get P(){return P;}, set P(v){P=v;}, get G(){return G;}, start, home, save}, typeof TESTHOOK==="object" ? TESTHOOK : {});
+</script>
+</body>
+</html>

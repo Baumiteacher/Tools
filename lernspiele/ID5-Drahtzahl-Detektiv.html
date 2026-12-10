@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ID5 Drahtzahl-Detektiv BAP</title>
+<meta name="claude:search" content="Lernspiel für Elektroinstallateur-Lernende: Welche Leiter (L, N, PE, Lampendraht) liegen in welchem Rohr? Drahtzahl im Lageplan für Schalter, Leuchten, Steckdosen, Lüfter und Spiegelschrank, vier Stufen von Lehrling bis Meister mit Erklärung nach jeder Antwort. Ähnlich einem Übungstrainer oder Quiz mit Levels.">
+
+<style>
+:root{
+  --bg:#eef3f7; --paper:#ffffff; --ink:#1f3460; --muted:#5b6b85; --line:#c6d4e2;
+  --accent:#6741d9; --accent-soft:#ece6fb;
+  --ok:#22884f; --ok-soft:#e3f4ea; --warn:#c77700; --bad:#c9372c; --bad-soft:#fbe9e7; --idle:#9aa8bb;
+  --gold:#b8860b; --gold-soft:#fbf1d6;
+  --f-body:"Source Sans 3","Source Sans Pro","Segoe UI",system-ui,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  --r:10px;
+}
+@media (prefers-color-scheme: dark){ :root{
+  --bg:#0f1622; --paper:#172131; --ink:#dfe8f5; --muted:#9fb0c8; --line:#2d3d55;
+  --accent:#a48cf3; --accent-soft:#2a2346; --ok:#3fbf78; --ok-soft:#173326; --warn:#f0a63a;
+  --bad:#f06a5f; --bad-soft:#3a1f1d; --idle:#5d6b80; --gold:#e3b341; --gold-soft:#3a3018; color-scheme:dark;
+}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:17px;line-height:1.45;margin:0}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.top{background:var(--paper);border-bottom:1px solid var(--line);padding:10px max(16px,env(safe-area-inset-left)) 10px max(16px,env(safe-area-inset-right))}
+.top-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;max-width:1000px;margin:0 auto}
+.brand{display:flex;flex-direction:column;margin-right:auto;min-width:0}
+.brand span{font-family:var(--f-mono);font-size:.74rem;color:var(--accent);letter-spacing:.06em;text-transform:uppercase}
+.brand b{font-size:1.25rem;font-weight:800;letter-spacing:-.01em}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:.86rem;background:var(--bg);white-space:nowrap}
+.chip b{font-variant-numeric:tabular-nums}
+.chip.hot{border-color:var(--warn);color:var(--warn)}
+main{max-width:1000px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-left)) 40px max(16px,env(safe-area-inset-right));display:flex;flex-direction:column;gap:14px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;min-width:0}
+.card h2{font-size:1.15rem;margin:0 0 6px;text-wrap:balance}
+.card h3{font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 8px;font-weight:700}
+.eyebrow{font-family:var(--f-mono);font-size:.74rem;color:var(--accent);letter-spacing:.06em;text-transform:uppercase}
+.muted{color:var(--muted)}
+p{margin:.4em 0}
+.btn{border:1px solid var(--line);background:var(--paper);border-radius:8px;padding:9px 14px;cursor:pointer;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px}
+.btn:hover{border-color:var(--ink)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.danger{color:var(--bad);border-color:var(--bad)}
+.btn.small{min-height:36px;padding:5px 11px;font-size:.92rem}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bar{height:12px;border-radius:999px;background:var(--bg);border:1px solid var(--line);overflow:hidden;position:relative}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:999px;transition:width .5s}
+.bar.ok i{background:var(--ok)}
+.bar .mark{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink);opacity:.55}
+/* Stufen */
+.stages{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media (max-width:820px){.stages{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:480px){.stages{grid-template-columns:minmax(0,1fr)}}
+.stage{border:2px solid var(--line);border-radius:var(--r);padding:14px;background:var(--paper);display:flex;flex-direction:column;gap:8px;min-width:0;position:relative}
+.stage.open{border-color:var(--accent)}
+.stage.done{border-color:var(--ok)}
+.stage.locked{opacity:.62}
+.stage .no{font-family:var(--f-mono);font-size:.72rem;letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
+.stage h4{margin:0;font-size:1.08rem}
+.stage .what{font-size:.9rem;color:var(--muted);flex:1}
+.stage .best{font-size:.88rem}
+.badge{width:54px;height:54px;flex:none}
+.stage-head{display:flex;gap:10px;align-items:center}
+.state{font-size:.82rem;font-weight:700}
+.state.ok{color:var(--ok)} .state.open{color:var(--accent)} .state.locked{color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media (max-width:620px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stat{background:var(--bg);border-radius:8px;padding:10px 12px}
+.stat b{display:block;font-size:1.5rem;font-variant-numeric:tabular-nums;line-height:1.1}
+.stat span{font-size:.82rem;color:var(--muted)}
+/* Spiel */
+.playhead{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}
+.dots{display:flex;gap:5px;flex-wrap:wrap}
+.dot{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:.72rem;font-weight:700;color:var(--muted)}
+.dot.now{border-color:var(--accent);color:var(--accent)}
+.dot.r{background:var(--ok);border-color:var(--ok);color:#fff}
+.dot.w{background:var(--paper);border-color:var(--bad);color:var(--bad)}
+.ctx{display:inline-block;font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);background:var(--accent-soft);border-radius:6px;padding:2px 8px}
+.qtext{font-size:1.12rem;margin:10px 0 12px}
+.given{background:var(--bg);border-radius:8px;padding:8px 12px;margin:8px 0;font-family:var(--f-mono);font-size:.92rem;white-space:pre-wrap;overflow-x:auto}
+.answer{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.answer input{width:220px;max-width:100%;border:2px solid var(--line);border-radius:8px;padding:9px 12px;font-size:1.1rem;background:var(--paper);font-variant-numeric:tabular-nums}
+.answer input:focus{border-color:var(--accent);outline:none}
+.answer .unit{font-weight:700;font-size:1.05rem}
+.opts{display:flex;flex-direction:column;gap:8px}
+.opt{text-align:left;border:2px solid var(--line);background:var(--paper);border-radius:8px;padding:10px 14px;cursor:pointer;min-height:48px;font-size:1rem}
+.opt:hover:not(:disabled){border-color:var(--accent)}
+.opt.sel{border-color:var(--accent);background:var(--accent-soft)}
+.opt.right{border-color:var(--ok);background:var(--ok-soft)}
+.opt.wrong{border-color:var(--bad);background:var(--bad-soft)}
+.opt:disabled{cursor:default}
+.opt code,.qtext code{font-family:var(--f-mono);font-size:.95em}
+.fb{border-radius:var(--r);padding:14px 16px;border:2px solid}
+.fb.r{border-color:var(--ok);background:var(--ok-soft)}
+.fb.w{border-color:var(--bad);background:var(--bad-soft)}
+.fb h3{margin:0 0 4px;font-size:1.1rem;text-transform:none;letter-spacing:0;color:inherit}
+.fb.r h3{color:var(--ok)} .fb.w h3{color:var(--bad)}
+.fb .diag{font-weight:600;margin:6px 0}
+.way{margin:8px 0 0;padding:8px 12px;background:var(--paper);border-radius:8px;border:1px solid var(--line)}
+.way sub{font-size:.75em}.way div{font-family:var(--f-mono);font-size:.92rem;padding:2px 0 2px 1.2em;text-indent:-1.2em;white-space:normal;overflow-wrap:anywhere}
+.way div.res{font-weight:700}
+.way .lbl{font-family:var(--f-body);font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);white-space:normal}
+.fig{margin:4px 0 10px;max-width:560px;overflow-x:auto;-webkit-overflow-scrolling:touch}.fig svg{width:100%;height:auto;display:block}
+.figHint{font-size:.8rem;color:var(--muted);margin:-6px 0 10px}
+@media (max-width:520px){.card>.fig,.card>.figHint{margin-left:-12px;margin-right:-12px}}
+.review{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:6px}
+.review li{border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.review li summary{cursor:pointer;list-style:none;display:flex;gap:8px;align-items:baseline}
+.review li summary::-webkit-details-marker{display:none}
+.review .m{font-weight:800;flex:none}
+.review .m.r{color:var(--ok)} .review .m.w{color:var(--bad)}
+.big{font-size:2.4rem;font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
+.banner{border:1px solid var(--warn);color:var(--warn);background:var(--paper);border-radius:8px;padding:8px 12px;font-size:.92rem}
+footer{max-width:1000px;margin:0 auto;padding:0 16px 30px;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;font-size:.85rem;color:var(--muted)}
+/* Dialoge */
+.ov{position:fixed;inset:0;background:rgba(10,20,40,.55);display:grid;place-items:center;z-index:50;padding:16px}
+.dlg{background:var(--paper);border-radius:14px;max-width:560px;width:100%;max-height:90vh;overflow:auto;padding:20px 22px;border:1px solid var(--line)}
+.dlg h2{margin:0 0 8px}
+.dlg table{border-collapse:collapse;width:100%;font-size:.95rem}
+.dlg td{border-bottom:1px solid var(--line);padding:6px 4px;vertical-align:top}
+.dlg td:first-child{font-family:var(--f-mono);white-space:nowrap;padding-right:12px}
+.up{text-align:center}
+.up .badge{width:120px;height:120px;margin:4px auto 6px;display:block;animation:pop .6s ease-out}
+.up h2{font-size:1.6rem;color:var(--ok)}
+@keyframes pop{0%{transform:scale(.3) rotate(-20deg);opacity:0}70%{transform:scale(1.12) rotate(4deg);opacity:1}100%{transform:scale(1) rotate(0)}}
+.spark{position:fixed;width:10px;height:10px;border-radius:2px;z-index:60;pointer-events:none;animation:fall 1.6s ease-in forwards}
+@keyframes fall{to{transform:translateY(70vh) rotate(540deg);opacity:0}}
+@keyframes shake{0%,100%{transform:none}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.shake{animation:shake .25s 2}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top"><div class="top-row">
+  <div class="brand"><span>Lernspiel · Installation und Dokumentation ID5</span><b>ID5 Drahtzahl-Detektiv BAP</b></div>
+  <div class="chips">
+    <span class="chip" id="cRank" title="Höchste offene Stufe">Stufe <b id="vRank">Lehrling</b></span>
+    <span class="chip" id="cStreak" title="Richtige Antworten in Folge">⚡ Serie <b id="vStreak">0</b></span>
+    <span class="chip" title="Längste Serie bisher">★ Rekord <b id="vRecord">0</b></span>
+  </div>
+</div></header>
+
+<main id="app"></main>
+
+<footer>
+  <span>Lageplan und Drahtzahl · Theoriebuch Arbeits- und Anlagedokumentation, Kapitel 28 · Arbeitsbuch ID5, Übungen 1–11</span>
+  <span class="row"><button class="btn small" id="bFormeln" type="button">Formeln</button><button class="btn small danger" id="bReset" type="button">Fortschritt zurücksetzen</button></span>
+</footer>
+
+<div id="ov" class="ov" hidden><div class="dlg" id="dlg" role="dialog" aria-modal="true"></div></div>
+
+<script>
+"use strict";
+/* =====================================================================
+   Lernspiel-Kern (Lernspiele\_kern\spiel.html) – Vier Stufen, 10 Aufgaben pro Runde,
+   Aufstieg ab 8 richtigen (80 %), jede Runde neue Zahlen, Fortschritt lokal.
+   Inhalt kommt aus <Tool>\inhalt.js (Build: Lernspiele\build.ps1 -Tool <Ordner>).
+   ===================================================================== */
+const STORE = "id5-drahtzahl-detektiv-v1";
+const ROUND = 10, PASS = 0.8;
+
+/* ---------- Hilfen ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const rnd = (a,b) => a + Math.floor(Math.random()*(b-a+1));
+const pick = a => a[Math.floor(Math.random()*a.length)];
+const shuffle = a => { a = a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
+const near = (x,y,rel=0.005) => Math.abs(x-y) <= Math.max(Math.abs(y)*rel, 1e-9);
+/* Zahl im Schweizer Format: Dezimalkomma, Tausender mit schmalem Leerschlag ab 5 Stellen */
+function nf(x, d=3){
+  let s = (+x).toFixed(d);
+  if(s.indexOf(".")>=0) s = s.replace(/0+$/,"").replace(/\.$/,"");
+  let neg = s[0]==="-"; if(neg) s = s.slice(1);
+  let [i,f] = s.split(".");
+  if(i.length>4) i = i.replace(/\B(?=(\d{3})+(?!\d))/g," ");
+  return (neg?"−":"") + i + (f ? ","+f : "");
+}
+const fr = x => { const s=(Math.round(+x*100+1e-6)/100).toFixed(2).split("."); let i=s[0]; if(i.length>4) i=i.replace(/\B(?=(\d{3})+(?!\d))/g," "); return i+","+s[1]; };
+/* Anzeige mit mindestens 4 gültigen Ziffern */
+function show(x, unit){
+  if(unit==="Fr.") return fr(x);
+  const ax = Math.abs(x); if(ax===0) return "0";
+  const mag = Math.floor(Math.log10(ax));
+  const d = Math.max(0, Math.min(6, 3-mag));
+  return nf(x, d);
+}
+const kw = w => nf(w/1000, 4);            // Watt → «x,xxx» (kW)
+const hm = (h,m) => h+" h"+(m ? " "+m+" min" : "");
+
+/* ---------- Eingabe lesen ---------- */
+function parseNum(raw, unit){
+  let s = String(raw||"").trim();
+  if(unit) s = s.split(unit).join("");
+  s = s.replace(/^Fr\.?/i,"").replace(/Fr\.?$/i,"").replace(/Rp\.?\/kWh$/i,"");
+  s = s.replace(/[\s'’  ]/g,"").replace(/−/g,"-").replace(",",".");
+  if(!/^-?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(s)) return NaN;
+  return parseFloat(s);
+}
+/* richtig? relative Toleranz 1 % (Rundungen auf dem Rechenweg) bzw. Rappen-Toleranz */
+function isRight(x, g){
+  const ok = g.ok, rel = g.rel ?? 0.01, abs = g.abs ?? 0;
+  if(Math.abs(x-ok) <= Math.max(Math.abs(ok)*rel, abs) + 1e-9) return true;
+  if(g.unit==="Fr." && ok>=5 && Math.abs(x - Math.round(ok*20)/20) < 0.0005) return true;   // ab 5 Fr. auch auf 5 Rappen gerundet
+  return false;
+}
+/* typische Fehler erkennen: zuerst aufgabeneigene, dann Faktorfehler */
+const FACT = [
+  [1000,"Ihr Resultat ist um den Faktor 1000 daneben. Haben Sie W und kW (oder Wh und kWh) verwechselt? 1 kW = 1000 W."],
+  [100,"Ihr Resultat ist um den Faktor 100 daneben. Haben Sie Rappen und Franken verwechselt? 100 Rp. = 1 Fr."],
+  [60,"Ihr Resultat ist um den Faktor 60 daneben. Minuten in Stunden umrechnen: Minuten durch 60 teilen."],
+  [3600,"Ihr Resultat ist um den Faktor 3600 daneben. 1 h = 3600 s."],
+  [24,"Ihr Resultat ist um den Faktor 24 daneben. «Dauernd in Betrieb» heisst 24 h pro Tag."]
+];
+function diagnose(x, g){
+  for(const t of (g.traps||[])) if(isFinite(t.v) && t.v!==0 && near(x,t.v,0.01) && !near(t.v,g.ok,0.01)) return t.m;
+  for(const [f,m] of FACT){ if(near(x,g.ok*f,0.01) || near(x,g.ok/f,0.01)) return m; }
+  return "";
+}
+
+/* ===== INHALT (aus inhalt.js) ===== */
+/* ID5 Drahtzahl-Detektiv BAP – Leiter und Drahtzahl in den Rohren (Arbeitsbuch ID5, Übungen 1–11;
+   Theoriebuch Arbeits- und Anlagedokumentation, Kapitel 28). Regeln wie in der ID5-Werkstatt («Wissen kompakt», Lösungen). */
+const STEP = (...s) => s;
+FACT.length = 0;
+const ORD = ["L","L","Ld","Ld1","Ld2","N","PE","PE"];
+const srt = w => w.slice().sort((a,b)=>ORD.indexOf(a)-ORD.indexOf(b));
+const wtxt = w => `${w.length}: ${srt(w).join(", ")}`;
+/* Betriebsmittel und ihre Leiter im Rohr ab der Abzweigdose */
+const DEV = {
+  UV:{n:"Unterverteilung (Zuleitung)", k:"UV", w:["L","N","PE"], why:"Die Zuleitung bringt L, N und PE zur Abzweigdose."},
+  S0:{n:"Schalter", k:"Schalter", w:["L","Ld"], why:"Der Schalter braucht nur L (hin) und den Lampendraht Ld (zurück)."},
+  KS:{n:"Kombination Schalter + Steckdose", k:"Schalter + T13", w:["L","Ld","N","PE"], why:"Schalter: L und Ld. Steckdose: L, N, PE. L wird gemeinsam genutzt."},
+  K1:{n:"Kombination Doppelschalter (Schema 1) + Steckdose", k:"Schema 1 + T13", w:["L","Ld1","Ld2","N","PE"], why:"Zwei Kontakte schalten zwei Stromkreise: zwei Lampendrähte. Dazu N und PE für die Steckdose."},
+  LE:{n:"Leuchte", k:"Leuchte", w:["Ld","N","PE"], why:"Die Leuchte braucht den Lampendraht Ld, N und PE."},
+  LS:{n:"Leuchte mit Steckdose dahinter", k:"Leuchte", w:["L","Ld","N","PE","PE"], why:"Leuchte: Ld, N, PE. Für die Steckdose dahinter laufen L, N und ein eigener PE durch – der PE der Steckdose wird an der Leuchte nicht geklemmt."},
+  SD:{n:"Steckdose 3 × T13", k:"T13", w:["L","N","PE"], why:"Die Steckdose braucht L, N und PE."},
+  LF:{n:"Lüfter mit Anzugsverzögerung und Nachlauf", k:"Lüfter", w:["L","Ld","N","PE"], why:"Für den Nachlauf braucht der Lüfter dauernd L und N, dazu den Lampendraht Ld als Schaltbefehl und PE."},
+  SP:{n:"Spiegelschrank mit Leuchte und Steckdose", k:"Spiegelschrank", w:["L","Ld","N","PE"], why:"Steckdose: L, N, PE. Leuchte: Ld (N und PE gemeinsam)."}
+};
+const NAMEN = {L:"Aussenleiter", Ld:"Lampendraht", N:"Neutralleiter", PE:"Schutzleiter"};
+/* Falsche Leiter-Sätze zum richtigen Satz */
+function falsch(w){
+  const c = [], add = x => { const s = wtxt(x); if(s!==wtxt(w) && !c.includes(s)) c.push(s); };
+  if(w.includes("PE")) add(w.filter((x,i)=>i!==w.lastIndexOf("PE")));
+  add([...w,"PE"]);
+  if(w.includes("Ld")) add(w.map(x=>x==="Ld"?"L":x)); else add([...w,"Ld"]);
+  if(w.includes("L")) add(w.filter(x=>x!=="L")); else add(["L",...w]);
+  if(w.includes("N")) add(w.filter(x=>x!=="N")); else add([...w,"N"]);
+  return shuffle(c).slice(0,3);
+}
+
+/* Falsche Sätze mit gleicher Drahtzahl (wenn die Zahl schon bekannt ist) */
+const GLEICH = {2:[["L","Ld"],["L","N"],["Ld","N"],["N","PE"]], 3:[["L","N","PE"],["Ld","N","PE"],["L","Ld","N"],["L","Ld","PE"]], 4:[["L","Ld","N","PE"],["L","N","PE","PE"],["Ld","N","PE","PE"],["L","Ld1","Ld2","N"]], 5:[["L","Ld","N","PE","PE"],["L","Ld1","Ld2","N","PE"],["L","Ld","N","N","PE"],["L","L","Ld","N","PE"]]};
+function falschGleich(w){ return shuffle(GLEICH[w.length].map(wtxt).filter(x=>x!==wtxt(w))).slice(0,3); }
+/* ---------- Bild: Lageplan mit Abzweigdose ---------- */
+const POS = [[340,40],[340,180],[80,40],[210,215],[80,180]];
+function plan(br, o={}){            // br: [{dev, lab, sub?:{dev,lab}}], o.hl: Index (violett)
+  const ax = 210, ay = 110; let g = "";
+  br.forEach((b,k)=>{ const [x,y] = POS[k], on = o.hl===k;
+    g += `<line x1="${ax}" y1="${ay}" x2="${x}" y2="${y}" stroke="${on?"var(--accent)":"var(--ink)"}" stroke-width="${on?4:2}" stroke-dasharray="${on?"":"7 4"}"/>`;
+    const mx = (ax+x)/2, my = (ay+y)/2;
+    if(b.lab!=="") g += `<rect x="${mx-15}" y="${my-13}" width="30" height="24" rx="5" fill="var(--paper)" stroke="${on?"var(--accent)":"var(--line)"}"/><text x="${mx}" y="${my+5}" text-anchor="middle" font-size="15" font-weight="700" fill="${on?"var(--accent)":"var(--ink)"}">${esc(b.lab)}</text>`;
+    g += sym(DEV[b.dev].k, x, y, b.sub ? "right" : y<ay ? "up" : "down");
+  });
+  br.forEach((b,k)=>{ if(!b.sub) return; const [x,y] = POS[k], tx = x, ty = y+70;
+    const on = o.hl===`s${k}`;
+    g += `<line x1="${x}" y1="${y+13}" x2="${tx}" y2="${ty-16}" stroke="${on?"var(--accent)":"var(--ink)"}" stroke-width="${on?4:2}" stroke-dasharray="${on?"":"7 4"}"/>`;
+    const my = (y+13+ty-16)/2; if(b.sub.lab!=="") g += `<rect x="${x+10}" y="${my-13}" width="30" height="24" rx="5" fill="var(--paper)" stroke="${on?"var(--accent)":"var(--line)"}"/><text x="${x+25}" y="${my+5}" text-anchor="middle" font-size="15" font-weight="700" fill="${on?"var(--accent)":"var(--ink)"}">${esc(b.sub.lab)}</text>`;
+    g += sym("T13", tx, ty, "down");
+  });
+  g += `<circle cx="${ax}" cy="${ay}" r="10" fill="var(--ink)"/><text x="${ax-30}" y="${ay+5}" text-anchor="end" font-size="13" fill="var(--muted)">Abzweigdose</text>`;
+  return `<svg viewBox="0 0 420 ${br.some(b=>b.sub)?300:250}" role="img" aria-label="Lageplan mit Abzweigdose und Rohren"><g font-family="inherit" fill="var(--ink)">${g}</g></svg>`;
+}
+function sym(k, x, y, pos){
+  const t = (s,dy=34) => pos==="right" ? `<text x="${x+22}" y="${y+5}" font-size="13.5">${s}</text>` : `<text x="${x}" y="${pos==="up" ? y-24 : y+dy}" text-anchor="middle" font-size="13.5">${s}</text>`;
+  if(k==="Leuchte") return `<circle cx="${x}" cy="${y}" r="13" fill="var(--paper)" stroke="var(--ink)" stroke-width="2"/><line x1="${x-9}" y1="${y-9}" x2="${x+9}" y2="${y+9}" stroke="var(--ink)" stroke-width="2"/><line x1="${x+9}" y1="${y-9}" x2="${x-9}" y2="${y+9}" stroke="var(--ink)" stroke-width="2"/>`+t("Leuchte",30);
+  if(k==="T13") return `<path d="M${x-13} ${y+4} a13 13 0 0 1 26 0 z" fill="var(--paper)" stroke="var(--ink)" stroke-width="2"/><line x1="${x}" y1="${y-9}" x2="${x}" y2="${y-16}" stroke="var(--ink)" stroke-width="2"/>`+t("Steckdose",24);
+  if(k==="Schalter") return `<circle cx="${x}" cy="${y}" r="7" fill="var(--paper)" stroke="var(--ink)" stroke-width="2"/><line x1="${x+5}" y1="${y-5}" x2="${x+16}" y2="${y-16}" stroke="var(--ink)" stroke-width="2"/>`+t("Schalter",26);
+  if(k==="Schalter + T13"||k==="Schema 1 + T13") return `<circle cx="${x-10}" cy="${y}" r="7" fill="var(--paper)" stroke="var(--ink)" stroke-width="2"/><line x1="${x-5}" y1="${y-5}" x2="${x+4}" y2="${y-15}" stroke="var(--ink)" stroke-width="2"/>${k==="Schema 1 + T13"?`<line x1="${x-8}" y1="${y-7}" x2="${x-2}" y2="${y-18}" stroke="var(--ink)" stroke-width="2"/>`:""}<path d="M${x+4} ${y+5} a10 10 0 0 1 20 0 z" fill="var(--paper)" stroke="var(--ink)" stroke-width="2"/>`+t(k==="Schema 1 + T13"?"Doppelschalter + T13":"Schalter + T13",26);
+  if(k==="UV") return `<rect x="${x-18}" y="${y-11}" width="36" height="22" fill="var(--paper)" stroke="var(--ink)" stroke-width="2"/><text x="${x}" y="${y+5}" text-anchor="middle" font-size="12" font-weight="700">UV</text>`;
+  if(k==="Lüfter") return `<circle cx="${x}" cy="${y}" r="13" fill="var(--paper)" stroke="var(--ink)" stroke-width="2"/><text x="${x}" y="${y+5}" text-anchor="middle" font-size="13" font-weight="700">M</text>`+t("Lüfter",30);
+  return `<rect x="${x-20}" y="${y-12}" width="40" height="24" rx="3" fill="var(--paper)" stroke="var(--ink)" stroke-width="2"/>`+t("Spiegelschrank",30);
+}
+/* Raum erzeugen: Liste der Rohre ab der Abzweigdose */
+function raum(typ){
+  if(typ==="bad") return {name:"Badezimmer", br:shuffle([{dev:"KS"},{dev:"LF"},{dev:"SP"}]).concat([{dev:"UV"}])};
+  if(typ==="bad1") return {name:"Badezimmer (Lüfter separat, Schema 1)", br:shuffle([{dev:"K1"},{dev:"LF"},{dev:"SP"}]).concat([{dev:"UV"}])};
+  const sw = pick(["S0","KS"]), li = pick(["LE","LS"]), br = [{dev:sw},{dev:li}];
+  if(Math.random()<0.6) br.push({dev:"SD"});
+  br.push({dev:"UV"});
+  const r = {name:pick(["Schlafzimmer","Wohnzimmer","Büro","Kinderzimmer"]), br:shuffle(br.slice(0,-1)).concat([br[br.length-1]])};
+  r.br.forEach(b=>{ if(b.dev==="LS") b.sub = {dev:"SD"}; });
+  const i = r.br.findIndex(b=>b.sub); if(i>=0 && i!==1){ const t = r.br[1]; r.br[1] = r.br[i]; r.br[i] = t; }      // Leuchte mit Steckdose immer rechts unten (Platz für das zweite Rohr)
+  return r;
+}
+/* Leiter eines Rohrs; bei K1 Lüfter/Spiegelschrank mit Ld2/Ld1 */
+function leiter(r, b){ let w = DEV[b.dev].w.slice();
+  if(r.br.some(x=>x.dev==="K1")){ if(b.dev==="LF") w = ["L","Ld2","N","PE"]; if(b.dev==="SP") w = ["L","Ld1","N","PE"]; }
+  return w; }
+function rohrName(b){ return b.dev==="UV" ? "UV – Abzweigdose" : `Abzweigdose – ${DEV[b.dev].n}`; }
+function labels(r, show, hl){ return r.br.map((b,k)=>({dev:b.dev, lab:(show&&k!==hl) ? String(leiter(r,b).length) : (k===hl?"?":""), sub:b.sub?{dev:"SD", lab:show?"3":""}:null})); }
+
+/* ===== Stufe 1: Lehrling – Leiter, Farben, Anschlüsse ===== */
+const L = [
+  function abk(){ const k = pick(["L","N","PE","Ld"]);
+    return {kind:"mc", ctx:"Leiter", q:`Was bedeutet die Abkürzung <b>${k}</b>?`, opts:Object.keys(NAMEN).map(x=>[NAMEN[x],x===k]),
+      expl:"L = Aussenleiter, N = Neutralleiter, PE = Schutzleiter, Ld = Lampendraht (geschalteter Leiter)."}; },
+  function farbe(){ const [k,f] = pick([["Schutzleiter PE","grün-gelb"],["Neutralleiter N","blau"],["Aussenleiter L","braun"]]);
+    return {kind:"mc", ctx:"Farben", q:`Welche Farbe hat der <b>${k}</b>?`, opts:["grün-gelb","blau","braun","grau oder schwarz"].map(x=>[x,x===f]),
+      expl:"L braun, N blau, PE grün-gelb. Der Lampendraht ist im Arbeitsbuch z. B. orange."}; },
+  function anschluss(){ const d = pick(["SD","LE","S0"]), w = DEV[d].w;
+    return {kind:"mc", ctx:"Anschluss", q:`Welche Leiter werden an <b>${d==="S0"?"einem Schalter":d==="LE"?"einer Leuchte":"einer Steckdose"}</b> angeschlossen?`,
+      opts:[["L, N, PE",d==="SD"],["Ld, N, PE",d==="LE"],["L, Ld",d==="S0"],["L, Ld, N",false]], expl:"Steckdose: L, N, PE. Leuchte: Ld, N, PE. Schalter: L und Ld."}; },
+  function schalter(){ return {kind:"mc", ctx:"Schalter", q:"Was macht der Schalter mit dem Aussenleiter L?",
+    opts:[["Er schaltet ihn als Lampendraht Ld zur Leuchte weiter.",true],["Er verbindet ihn mit dem Neutralleiter der Leuchte.",false],["Er unterbricht den Schutzleiter der Leuchte.",false],["Er führt ihn ungeschaltet zur Steckdose zurück.",false]],
+    expl:"Am Schalter kommt L an. Der Schalter gibt ihn eingeschaltet als Lampendraht Ld weiter zur Leuchte."}; },
+  function lageplan(){ return {kind:"mc", ctx:"Lageplan", q:"Was steht im Lageplan bei jedem Rohr?", opts:[["Die Anzahl der Drähte im Rohr",true],["Der Durchmesser des Rohrs in mm",false],["Die Länge des Rohrs in m",false],["Die Nummer des Leitungsschutzschalters",false]],
+    expl:"Im Lageplan steht bei jedem Rohr die Anzahl der Drähte (Theoriebuch Arbeits- und Anlagedokumentation, Kapitel 28)."}; },
+  function welcherFehlt(){ const d = pick(["SD","LE","S0","UV"]), w = DEV[d].w, m = pick(w), rest = w.slice(); rest.splice(rest.indexOf(m),1);
+    return {kind:"mc", ctx:"Anschluss", q:`${d==="UV"?"Zur Abzweigdose":`Zur ${DEV[d].n}`} führen nur ${rest.join(" und ")}. Welcher Leiter fehlt?`, opts:["L","Ld","N","PE"].map(x=>[`${x} (${NAMEN[x]})`,x===m]),
+      expl:`${DEV[d].n}: ${DEV[d].w.join(", ")}. ${DEV[d].why}`}; },
+  function zuordnen(){ const k = pick(["S0","LE","SD"]), w = DEV[k].w;
+    return {kind:"mc", ctx:"Anschluss", q:`Ein Betriebsmittel wird mit <b>${w.join(", ")}</b> angeschlossen. Welches ist es?`, opts:[["Steckdose",k==="SD"],["Leuchte",k==="LE"],["Schalter",k==="S0"]],
+      expl:"Steckdose: L, N, PE. Leuchte: Ld, N, PE. Schalter: L und Ld."}; }
+];
+
+/* ===== Stufe 2: Monteur – Drahtzahl in einfachen Rohren ===== */
+const M = [
+  function zahl(){ const r = raum("wohn"), k = rnd(0,r.br.length-1), b = r.br[k], w = leiter(r,b);
+    return {kind:"num", ctx:r.name, q:`Wie viele Drähte liegen im Rohr <b>${rohrName(b)}</b>?`, unit:"", ok:w.length, rel:0,
+      fig:plan(labels(r,true,k),{hl:k}), steps:STEP(DEV[b.dev].why, `Leiter: ${srt(w).join(", ")}`, `${w.length} Drähte`),
+      traps:[{v:w.length-1, m:b.dev==="LS"?"Der Schutzleiter der Steckdose läuft separat durch – er wird an der Leuchte nicht geklemmt.":"Ein Leiter fehlt. Zählen Sie L, Ld, N und PE einzeln."}]}; },
+  function satz(){ const r = raum("wohn"), k = rnd(0,r.br.length-1), b = r.br[k], w = leiter(r,b);
+    return {kind:"mc", ctx:r.name, q:`Welche Drähte liegen im Rohr <b>${rohrName(b)}</b>?`, fig:plan(labels(r,false,k),{hl:k}),
+      opts:[[wtxt(w),true],...falsch(w).map(x=>[x,false])], expl:`${DEV[b.dev].why}`}; },
+  function einfach(){ const d = pick(["S0","LE","SD","UV","KS"]), w = DEV[d].w;
+    return {kind:"num", ctx:"Drahtzahl", q:`Wie viele Drähte braucht es im Rohr von der Abzweigdose zu${d==="UV"?"r Unterverteilung":d==="KS"?"r Kombination Schalter + Steckdose":d==="S0"?"m Schalter":d==="LE"?"r Leuchte":"r Steckdose"}?`, unit:"", ok:w.length, rel:0,
+      steps:STEP(DEV[d].why, `${srt(w).join(", ")} = ${w.length} Drähte`)}; },
+  function kombi(){ return {kind:"mc", ctx:"Kombination", q:"Warum liegen im Rohr zur Kombination Schalter + Steckdose 4 und nicht 5 Drähte?",
+    opts:[["Schalter und Steckdose nutzen den Aussenleiter L gemeinsam.",true],["Die Steckdose braucht keinen Schutzleiter, wenn ein Schalter daneben ist.",false],["Der Lampendraht ersetzt in der Kombination den Neutralleiter.",false],["Der Schalter wird über den Neutralleiter der Steckdose versorgt.",false]],
+    expl:"Schalter: L, Ld. Steckdose: L, N, PE. Gemeinsam: L, Ld, N, PE = 4 Drähte."}; },
+  function welchesRohr(){ const r = raum("wohn"), n = r.br.map(b=>leiter(r,b).length), k = rnd(0,r.br.length-1);
+    if(n.filter(x=>x===n[k]).length>1) return M[0]();
+    return {kind:"mc", ctx:r.name, q:`In welchem Rohr liegen genau <b>${n[k]} Drähte</b>?`, fig:plan(labels(r,false,-1)),
+      opts:r.br.map((b,i)=>[rohrName(b),i===k]), expl:r.br.map(b=>`${rohrName(b)}: ${wtxt(leiter(r,b))}`).join(" · ")}; }
+];
+
+/* ===== Stufe 3: Stromerprofi – durchlaufende Leiter, Bad, Beanstandung ===== */
+const S = [
+  function leuchteSD(){ const k = Math.random()<0.6;
+    return {kind:"num", ctx:"Schlafzimmer", q:k ? "Die Steckdose 3 × T13 wird über die Leuchte eingespeist. Wie viele Drähte liegen im Rohr <b>Abzweigdose – Leuchte</b>?" : "Die Steckdose 3 × T13 wird über die Leuchte eingespeist. Wie viele Drähte liegen im Rohr <b>Leuchte – Steckdose</b>?", unit:"", ok:k?5:3, rel:0,
+      fig:plan([{dev:"S0",lab:"2"},{dev:"LS",lab:k?"?":"5",sub:{dev:"SD",lab:k?"3":"?"}},{dev:"SD",lab:"3"},{dev:"UV",lab:"3"}],{hl:k?1:"s1"}),
+      steps:k ? STEP("Leuchte: Ld, N, PE", "für die Steckdose: L und ein eigener PE (N wird gemeinsam genutzt)", "L, Ld, N, PE, PE = 5 Drähte") : STEP("Steckdose: L, N, PE", "3 Drähte"),
+      traps:k ? [{v:4, m:"Der Schutzleiter der Steckdose wird an der Leuchte nicht geklemmt – er läuft separat durch. Darum 2 × PE."}] : [{v:5, m:"Bis zur Steckdose braucht es nur noch L, N und PE."}]}; },
+  function beanstandung(){ return {kind:"mc", ctx:"Schlusskontrolle", q:"Im Rohr Abzweigdose – Leuchte (Steckdose dahinter) lagen nur 4 Leiter. Die Anlage funktioniert. Was bemängelt der Berufsbildner?",
+    opts:[["Der Schutzleiter der Steckdose wurde an der Leuchte geklemmt.",true],["Der Neutralleiter der Steckdose fehlte; es braucht einen zweiten N.",false],["Der Lampendraht war zu dünn für die Leuchte.",false],["Die Steckdose wurde über den Schalter geschaltet.",false]],
+    expl:"Die Steckdose braucht einen eigenen, durchlaufenden Schutzleiter. Er darf an der Leuchte nicht geklemmt werden. Darum 5 Leiter: L, Ld, N, PE, PE."}; },
+  function bad(){ const r = raum("bad"), k = rnd(0,r.br.length-1), b = r.br[k], w = leiter(r,b);
+    return {kind:"num", ctx:"Badezimmer", q:`Ein Schalter schaltet Licht und Lüfter gemeinsam. Wie viele Drähte liegen im Rohr <b>${rohrName(b)}</b>?`, unit:"", ok:w.length, rel:0,
+      fig:plan(labels(r,true,k),{hl:k}), steps:STEP(DEV[b.dev].why, `${srt(w).join(", ")} = ${w.length} Drähte`),
+      traps:b.dev==="LF"?[{v:3, m:"Der Lüfter mit Nachlauf braucht dauernd L, dazu Ld als Schaltbefehl, N und PE."}]:[]}; },
+  function badSatz(){ const d = pick(["LF","SP","KS"]), w = DEV[d].w;
+    return {kind:"mc", ctx:"Badezimmer", q:`Welche Drähte liegen im Rohr Abzweigdose – <b>${DEV[d].n}</b>?`, opts:[[wtxt(w),true],...falsch(w).map(x=>[x,false])], expl:DEV[d].why}; },
+  function nachlauf(){ return {kind:"mc", ctx:"Lüfter", q:"Warum braucht der Lüfter mit Nachlauf neben dem Lampendraht auch den Aussenleiter L?",
+    opts:[["Er muss nach dem Ausschalten weiterlaufen; Ld ist nur der Schaltbefehl.",true],["Der Lampendraht ist für den Anlaufstrom des Lüftermotors im Badezimmer zu dünn.",false],["L ersetzt beim Lüfter den Schutzleiter.",false],["Ohne L würde der Lüfter dauernd laufen.",false]],
+    expl:"Für die Anzugsverzögerung und den Nachlauf braucht der Lüfter dauernd Spannung (L und N). Der Lampendraht meldet nur «Licht ein»."}; },
+  function planFehler(){ const r = raum(pick(["wohn","bad"])), lab = labels(r,true,-1), k = rnd(0,r.br.length-1), ok = leiter(r,r.br[k]).length;
+    lab[k].lab = String(ok + (ok<=2 || Math.random()<0.5 ? 1 : -1));
+    return {kind:"mc", ctx:"Plan prüfen", q:"In diesem Lageplan ist bei einem Rohr die Drahtzahl falsch. Bei welchem?", fig:plan(lab),
+      opts:r.br.map((b,i)=>[rohrName(b),i===k]), expl:`${rohrName(r.br[k])}: richtig ${wtxt(leiter(r,r.br[k]))}.`}; },
+  function zuleitung(){ return {kind:"mc", ctx:"Zuleitung", q:"Warum führt die Zuleitung von der Unterverteilung zur Abzweigdose keinen Lampendraht?",
+    opts:[["Der Lampendraht entsteht erst am Schalter.",true],["Der Lampendraht wird in der UV am FI-LS angeschlossen.",false],["Die Zuleitung ist zu kurz für einen Lampendraht.",false],["Der Lampendraht läuft immer im Rohr zur Steckdose.",false]],
+    expl:"Die Zuleitung bringt L, N und PE. Der Lampendraht Ld ist der geschaltete Leiter – er beginnt am Schalter."}; }
+];
+
+/* ===== Stufe 4: Meister Stromerlike – ganze Pläne und Umbau ===== */
+const X = [
+  function total(){ const r = raum(pick(["wohn","wohn","bad"])), n = r.br.reduce((s,b)=>s+leiter(r,b).length + (b.sub?3:0),0);
+    return {kind:"num", ctx:r.name, q:"Wie viele Drähte müssen Sie in diesem Plan insgesamt einziehen (alle Rohre zusammen)?", unit:"", ok:n, rel:0,
+      fig:plan(labels(r,false,-1)), steps:STEP(...r.br.map(b=>`${rohrName(b)}: ${wtxt(leiter(r,b))}`), ...r.br.filter(b=>b.sub).map(()=>"Leuchte – Steckdose: 3: L, N, PE"), `Total: ${n} Drähte`)}; },
+  function umbau(){ const r = raum("bad1"), k = rnd(0,r.br.length-1), b = r.br[k], w = leiter(r,b);
+    return {kind:"num", ctx:"Umbau Bad", q:`Frau Pfister will den Lüfter separat schalten: Doppelschalter Schema 1 in der Kombination. Wie viele Drähte liegen danach im Rohr <b>${rohrName(b)}</b>?`, unit:"", ok:w.length, rel:0,
+      fig:plan(labels(r,false,k),{hl:k}),
+      steps:STEP(b.dev==="K1"?"Schema 1: zwei Kontakte, zwei Lampendrähte (Ld1 Licht, Ld2 Lüfter)":b.dev==="LF"?"Lüfter: L dauernd, Ld2 als Schaltbefehl, N, PE":b.dev==="SP"?"Spiegelschrank: L, Ld1, N, PE":"Zuleitung unverändert", `${srt(w).join(", ")} = ${w.length} Drähte`),
+      traps:b.dev==="K1"?[{v:4, m:"Für den separat geschalteten Lüfter braucht es einen zusätzlichen Lampendraht."}]:[]}; },
+  function zusatz(){ return {kind:"num", ctx:"Umbau Bad", q:"Vorher schaltete ein Schalter Licht und Lüfter gemeinsam. Neu soll der Lüfter separat geschaltet werden (Schema 1). Wie viele Drähte müssen Sie im Rohr Abzweigdose – Kombination zusätzlich einziehen?", unit:"", ok:1, rel:0,
+    steps:STEP("Vorher: L, Ld, N, PE = 4", "Neu: L, Ld1, Ld2, N, PE = 5", "1 zusätzlicher Lampendraht"), traps:[{v:2, m:"N und PE sind schon da. Es braucht nur einen zusätzlichen Lampendraht."}]}; },
+  function schema2(){ return {kind:"mc", ctx:"Schema 1 oder 2?", q:"Warum erfüllt ein Umschalter (Schema 2) den Wunsch «Licht und Lüfter separat schalten» nicht?",
+    opts:[["Licht und Lüfter können nie gleichzeitig eingeschaltet sein.",true],["Ein Umschalter ist nur für Kleinspannung zugelassen.",false],["Der Lüfter erhält beim Umschalter keinen Neutralleiter.",false],["Ein Umschalter passt nur in einen Kasten 2 × 1.",false]],
+    expl:"Beim Umschalter fliesst der Strom entweder auf den einen oder auf den anderen Abgang. Schema 1 hat zwei Kontakte – jeder schaltet einen eigenen Stromkreis."}; },
+  function kasten(){ return {kind:"mc", ctx:"Material", q:"Der Doppelschalter und die Steckdose 3 × T13 sollen übereinander in eine Kombination. Bisher ist ein Kasten 1 × 1 eingelegt. Was tun Sie?",
+    opts:[["Aussparung vergrössern und einen Kasten 2 × 1 setzen.",true],["Den Kasten 1 × 1 behalten; beide Apparate passen hinein.",false],["Die Steckdose weglassen, der Doppelschalter genügt.",false],["Einen Kasten 1 × 1 daneben setzen und nicht verbinden.",false]],
+    expl:"2 × 1 = zwei Apparate übereinander in einem Kasten. Der Kasten 1 × 1 ist zu klein; die Aussparung muss vergrössert werden."}; },
+  function rohrMitN(){ const r = raum(pick(["wohn","bad"])), lab = labels(r,true,-1), k = rnd(0,r.br.length-1), w = leiter(r,r.br[k]);
+    return {kind:"mc", ctx:"Plan lesen", q:`Im Plan steht beim Rohr <b>${rohrName(r.br[k])}</b> die Zahl ${w.length}. Welche Drähte sind das?`, fig:plan(lab,{hl:k}),
+      opts:[[wtxt(w),true],...falschGleich(w).map(x=>[x,false])], expl:DEV[r.br[k].dev].why}; },
+  function pe(){ return {kind:"mc", ctx:"Überlegen", q:"Warum genügt ein einziger Neutralleiter für Leuchte und Steckdose dahinter, aber nicht ein einziger Schutzleiter?",
+    opts:[["Der PE der Steckdose darf an der Leuchte nicht geklemmt werden; er läuft durch.",true],["Der Neutralleiter führt bei Leuchten keinen Strom.",false],["Ein Schutzleiter darf nur 1 m lang sein.",false],["Die Leuchte braucht immer zwei Schutzleiter, die Steckdose dahinter dagegen gar keinen.",false]],
+    expl:"Laut ID5-Arbeitsbuch (Übungen 2 und 3) braucht die Steckdose einen separaten Schutzleiter, der an der Leuchte nicht geklemmt wird. L und N dürfen an der Leuchte weitergeführt werden."}; }
+];
+
+/* ===== Ergänzungen Fassung 2 ===== */
+L[L.findIndex(f=>f.name==="anschluss")] = function anschluss(){ const d = pick(["SD","LE","S0","KS"]);
+  return {kind:"mc", ctx:"Anschluss", q:`Welche Leiter werden an <b>${d==="S0"?"einem Schalter":d==="LE"?"einer Leuchte":d==="SD"?"einer Steckdose":"einer Kombination Schalter + Steckdose"}</b> angeschlossen?`,
+    opts:[["L, N, PE",d==="SD"],["Ld, N, PE",d==="LE"],["L, Ld",d==="S0"],["L, Ld, N, PE",d==="KS"],["L, Ld, Ld, N, PE, PE",false]], expl:"Steckdose: L, N, PE. Leuchte: Ld, N, PE. Schalter: L und Ld. Kombination Schalter + Steckdose: L, Ld, N, PE (L gemeinsam)."}; };
+L[L.findIndex(f=>f.name==="zuordnen")] = function zuordnen(){ const k = pick(["S0","LE","SD","KS"]), w = DEV[k].w;
+  return {kind:"mc", ctx:"Anschluss", q:`Ein Betriebsmittel wird mit <b>${w.join(", ")}</b> angeschlossen. Welches ist es?`, opts:[["Steckdose",k==="SD"],["Leuchte",k==="LE"],["Schalter",k==="S0"],["Schalter + Steckdose",k==="KS"],["Leuchte mit zwei Schutzleitern",false]],
+    expl:"Steckdose: L, N, PE. Leuchte: Ld, N, PE. Schalter: L und Ld. Kombination Schalter + Steckdose: L, Ld, N, PE."}; };
+L.push(function farbeRueck(){ const D = [["braun","Aussenleiter L"],["blau","Neutralleiter N"],["grün-gelb","Schutzleiter PE"],["orange (im Arbeitsbuch)","Lampendraht Ld"]], k = rnd(0,3);
+  return {kind:"mc", ctx:"Farben", q:`Welcher Leiter ist <b>${D[k][0]}</b> gezeichnet bzw. isoliert?`, opts:D.map((x,i)=>[x[1],i===k]),
+    expl:"L braun, N blau, PE grün-gelb. Der Lampendraht ist im Arbeitsbuch z. B. orange."}; });
+L.push(function vergleich(){ const k = rnd(0,2), q = [["Welche Leiter brauchen sowohl die Steckdose als auch die Leuchte?","N und PE"],["Welcher Leiter kommt an der Leuchte vor, an der Steckdose aber nicht?","Ld"],["Welcher Leiter kommt an der Steckdose vor, an der Leuchte aber nicht?","L"]][k];
+  return {kind:"mc", ctx:"Vergleich", q:q[0], opts:["N und PE","Ld","L","L und Ld","Ld und PE"].map(x=>[x,x===q[1]]),
+    expl:"Steckdose: L, N, PE. Leuchte: Ld, N, PE. Gemeinsam sind N und PE; die Steckdose hat den ungeschalteten L, die Leuchte den geschalteten Ld."}; });
+L.push(function welcher(){ const k = Math.random()<0.5;
+  return {kind:"mc", ctx:"Schalter", q:k?"Welcher Leiter steht nur dann unter Spannung, wenn der Schalter eingeschaltet ist?":"Welcher Leiter kommt ungeschaltet am Schalter an?",
+    opts:[["Lampendraht Ld",k],["Aussenleiter L",!k],["Neutralleiter N",false],["Schutzleiter PE",false]],
+    expl:"Am Schalter kommt L an. Der Schalter gibt ihn eingeschaltet als Lampendraht Ld (geschalteter Leiter) weiter zur Leuchte."}; });
+L.push(function kontrolle(){ const D = [["eine Leuchte","L, N, PE","L statt Ld: Die Leuchte brennt dauernd"],["eine Steckdose","Ld, N, PE","Ld statt L: Die Steckdose ist geschaltet"],["einen Schalter","L, N","N statt Ld: Am Schalter fehlt der Lampendraht"],["eine Leuchte","Ld, N, PE","Nichts, so ist es richtig"],["eine Steckdose","L, N, PE","Nichts, so ist es richtig"],["einen Schalter","L, Ld","Nichts, so ist es richtig"]], k = rnd(0,5);
+  return {kind:"mc", ctx:"Kontrolle", q:`Ein Lernender hat an <b>${D[k][0]}</b> die Leiter <b>${D[k][1]}</b> angeschlossen. Was stellen Sie fest?`,
+    opts:[...new Set(D.map(x=>x[2]))].map(x=>[x,x===D[k][2]]).concat([["PE fehlt: Jeder Schalter braucht einen Schutzleiter",false]]),
+    expl:"Steckdose: L, N, PE. Leuchte: Ld, N, PE. Schalter: L und Ld. Mit L statt Ld brennt die Leuchte dauernd; mit Ld statt L hat die Steckdose nur bei eingeschaltetem Licht Spannung."}; });
+M.push(function summe(){ const D = [["zum Schalter","S0"],["zur Leuchte","LE"],["zur Steckdose","SD"],["zur Kombination Schalter + Steckdose","KS"],["zur Unterverteilung","UV"]], p = shuffle([0,1,2,3,4]).slice(0,2).sort(), a = D[p[0]], b = D[p[1]], na = DEV[a[1]].w.length, nb = DEV[b[1]].w.length;
+  return {kind:"num", ctx:"Drahtzahl", q:`Von der Abzweigdose führt ein Rohr <b>${a[0]}</b> und ein Rohr <b>${b[0]}</b>. Wie viele Drähte liegen in beiden Rohren zusammen?`, unit:"", ok:na+nb, rel:0,
+    steps:STEP(`${a[0]}: ${srt(DEV[a[1]].w).join(", ")} = ${na}`, `${b[0]}: ${srt(DEV[b[1]].w).join(", ")} = ${nb}`, `${na} + ${nb} = ${na+nb} Drähte`), traps:[{v:na+nb-1, m:"Ein Leiter fehlt. Zählen Sie in jedem Rohr L, Ld, N und PE einzeln."}]}; });
+M.push(function unterschied(){ const k = rnd(0,2), q = [["im Rohr zur Leuchte, aber nicht im Rohr zur Steckdose","Ld"],["im Rohr zur Steckdose, aber nicht im Rohr zur Leuchte","L"],["im Rohr zum Schalter, aber nicht in der Zuleitung von der Unterverteilung","Ld"]][k];
+  return {kind:"mc", ctx:"Vergleich", q:`Welcher Leiter liegt <b>${q[0]}</b>?`, opts:["L","Ld","N","PE"].map(x=>[`${x} (${NAMEN[x]})`,x===q[1]]),
+    expl:"Schalter: L, Ld · Leuchte: Ld, N, PE · Steckdose: L, N, PE · Zuleitung: L, N, PE (kein Lampendraht)."}; });
+
+const STAGES = [
+  {name:"Lehrling", what:"Grundwissen: L, N, PE, Lampendraht, Farben, welche Leiter an Schalter, Leuchte und Steckdose.", pool:L, color:"#8a6d3b"},
+  {name:"Monteur", what:"Anwenden: Drahtzahl und Leiter in einfachen Rohren, Kombination Schalter + Steckdose.", pool:M, color:"#2f6fe0"},
+  {name:"Stromerprofi", what:"Praxisfälle: Steckdose über die Leuchte, Badezimmer mit Lüfter und Spiegelschrank, Plan prüfen.", pool:S, color:"#6741d9"},
+  {name:"Meister Stromerlike", what:"Transfer: ganze Pläne, Umbau auf Doppelschalter Schema 1, Material und Begründungen.", pool:X, color:"#b8860b"}
+];
+
+const INTRO = `<div class="eyebrow">Lageplan und Drahtzahl · ID5 Übungen 1–11</div>
+    <h2>Drahtzahl-Detektiv</h2>
+    <p>Bei der Schlusskontrolle in der Wohnung von Frau Pfister fehlt in einem Rohr ein Draht. Sie bestimmen für jedes Rohr, welche Leiter darin liegen – vom einfachen Schalter bis zum Badezimmer mit Lüfter und Spiegelschrank.</p>
+    <div class="fig" style="max-width:420px">${plan([{dev:"S0",lab:"2"},{dev:"LE",lab:"3"},{dev:"SD",lab:"3"},{dev:"UV",lab:"3"}])}</div>
+    <p class="muted" style="font-size:.9rem">Schalter: L, Ld · Leuchte: Ld, N, PE · Steckdose: L, N, PE · Zuleitung: L, N, PE</p>`;
+const FORMELN = `<p class="muted">Theoriebuch Arbeits- und Anlagedokumentation, Kapitel 28 · Arbeitsbuch ID5, Übungen 1–11</p>
+  <table><tr><td>L</td><td>Aussenleiter (braun)</td></tr><tr><td>N</td><td>Neutralleiter (blau)</td></tr><tr><td>PE</td><td>Schutzleiter (grün-gelb)</td></tr><tr><td>Ld</td><td>Lampendraht = geschalteter Leiter (im Arbeitsbuch z. B. orange)</td></tr>
+  <tr><td>Schalter</td><td>L, Ld</td></tr><tr><td>Leuchte</td><td>Ld, N, PE</td></tr><tr><td>Steckdose</td><td>L, N, PE</td></tr>
+  <tr><td>Kombination Schalter + T13</td><td>L, Ld, N, PE = 4</td></tr>
+  <tr><td>Leuchte mit Steckdose dahinter</td><td>L, Ld, N, PE, PE = 5 (PE der Steckdose läuft durch, nicht an der Leuchte klemmen)</td></tr>
+  <tr><td>Lüfter mit Nachlauf</td><td>L, Ld, N, PE = 4</td></tr><tr><td>Spiegelschrank (Leuchte + Steckdose)</td><td>L, Ld, N, PE = 4</td></tr>
+  <tr><td>Schema 1 (Doppelschalter)</td><td>zwei Kontakte → zwei Lampendrähte Ld1, Ld2</td></tr>
+  <tr><td>Lageplan</td><td>bei jedem Rohr die Anzahl der Drähte</td></tr></table>`;
+
+function selfcheck(){ const e = [];
+  for(let k=0;k<200;k++){ ["wohn","bad","bad1"].forEach(t=>{ const r = raum(t); r.br.forEach(b=>{ const w = leiter(r,b); if(!w.length) e.push("leer"); falsch(w).forEach(f=>{ if(f===wtxt(w)) e.push("falsch = richtig"); }); if(falsch(w).length<3) e.push(`zu wenig Falschsätze ${b.dev}`); if(falschGleich(w).length<3) e.push(`zu wenig gleich lange Falschsätze ${b.dev}`); }); }); }
+  return e; }
+const TESTHOOK = {selfcheck};
+
+/* ===== ENDE INHALT ===== */
+/* ---------- Abzeichen (SVG) ---------- */
+function badge(i, state){
+  const c = state==="locked" ? "var(--idle)" : STAGES[i].color;
+  const stars = Array.from({length:i+1},(_,k)=>{ const x = 30 + (k-(i)/2)*11; return `<path d="M${x} 49 l2 4 4.4.6-3.2 3 .8 4.4-4-2.1-4 2.1.8-4.4-3.2-3 4.4-.6z" fill="${state==="done"?"#f2c230":"var(--paper)"}" stroke="${c}" stroke-width="1"/>`; }).join("");
+  const lock = state==="locked" ? `<rect x="22" y="22" width="16" height="13" rx="2" fill="var(--paper)"/><path d="M25 22v-4a5 5 0 0 1 10 0v4" fill="none" stroke="var(--paper)" stroke-width="3"/>` :
+    `<path d="M33 11 L21 32 h8 l-3 15 L39 25 h-8 z" fill="${state==="done"?"#f2c230":"var(--paper)"}"/>`;
+  return `<svg class="badge" viewBox="0 0 60 64" aria-hidden="true"><circle cx="30" cy="29" r="26" fill="${c}"/><circle cx="30" cy="29" r="21" fill="none" stroke="var(--paper)" stroke-opacity=".5" stroke-width="1.5"/>${lock}${stars}</svg>`;
+}
+
+/* ---------- Speicher ---------- */
+let canSave = true;
+const blank = () => ({v:1, best:[0,0,0,0], passed:[false,false,false,false], rounds:[0,0,0,0], streak:0, streakBest:0, solved:0, answered:0});
+let P = blank();
+function load(){
+  try{ const raw = localStorage.getItem(STORE); if(raw){ const d = JSON.parse(raw); if(d && d.v===1) P = Object.assign(blank(), d); } }
+  catch(e){ canSave = false; }
+  try{ localStorage.setItem(STORE+"-t","1"); localStorage.removeItem(STORE+"-t"); }catch(e){ canSave = false; }
+}
+function save(){ if(!canSave) return; try{ localStorage.setItem(STORE, JSON.stringify(P)); }catch(e){ canSave = false; } }
+const unlocked = i => i===0 || P.passed[i-1];
+const topStage = () => { let t = 0; for(let i=0;i<4;i++) if(unlocked(i)) t = i; return t; };
+
+/* ---------- Kopfzeile ---------- */
+function head(){
+  $("vRank").textContent = P.passed[3] ? "Meister Stromerlike ✓" : STAGES[topStage()].name;
+  $("vStreak").textContent = P.streak; $("vRecord").textContent = P.streakBest;
+  $("cStreak").classList.toggle("hot", P.streak>=5);
+}
+
+/* ---------- Übersicht ---------- */
+function home(){
+  G = null; head();
+  const passedN = P.passed.filter(Boolean).length;
+  let h = "";
+  if(!canSave) h += `<div class="banner">Ihr Browser speichert den Fortschritt nicht (z. B. privates Fenster). Sie können trotzdem üben; nach dem Schliessen beginnt alles von vorne.</div>`;
+  h += `<section class="card">${String(INTRO).replace(/<svg[\s\S]*?<\/svg>|[\s\S]+?(?=<svg|$)/g, m => m.startsWith("<svg") ? m : idx(m))}
+    <p class="muted">Jede Runde hat ${ROUND} Aufgaben mit neuen Zahlen. Ab ${Math.round(ROUND*PASS)} richtigen Antworten (${PASS*100} %) öffnet sich die nächste Stufe. Fehler kosten nichts – Sie können jede Stufe so oft spielen, wie Sie möchten. Rechnen Sie mit Taschenrechner und Papier: zuerst die Formel, dann die Zahlen mit Einheiten.</p>
+    <h3 style="margin-top:12px">Gesamtfortschritt: ${passedN} von 4 Stufen</h3>
+    <div class="bar ok"><i style="width:${passedN*25}%"></i></div></section>`;
+  h += `<section class="stages">` + STAGES.map((s,i)=>{
+    const st = P.passed[i] ? "done" : unlocked(i) ? "open" : "locked";
+    const lbl = st==="done" ? `<span class="state ok">✓ geschafft</span>` : st==="open" ? `<span class="state open">offen</span>` : `<span class="state locked">🔒 ab 80 % in «${STAGES[i-1].name}»</span>`;
+    const best = P.rounds[i] ? `Bestes Ergebnis: <b>${Math.round(P.best[i]*100)} %</b> · ${P.rounds[i]} Runde${P.rounds[i]>1?"n":""}` : "Noch nicht gespielt";
+    return `<article class="stage ${st}">
+      <div class="stage-head">${badge(i,st)}<div><div class="no">Stufe ${i+1}</div><h4>${s.name}</h4>${lbl}</div></div>
+      <div class="what">${s.what}</div>
+      <div class="best">${best}</div>
+      <div class="bar${P.passed[i]?" ok":""}"><i style="width:${Math.round(P.best[i]*100)}%"></i><span class="mark" style="left:80%"></span></div>
+      <button class="btn ${st==="locked"?"":"primary"}" type="button" data-play="${i}" ${st==="locked"?"disabled":""}>${P.rounds[i] ? "Nochmals spielen" : "Starten"}</button>
+    </article>`; }).join("") + `</section>`;
+  h += `<section class="card"><h3>Ihre Rekorde</h3><div class="stats">
+    <div class="stat"><b>${P.streakBest}</b><span>längste Serie richtiger Antworten</span></div>
+    <div class="stat"><b>${P.solved}</b><span>richtig gelöste Aufgaben</span></div>
+    <div class="stat"><b>${P.rounds.reduce((a,b)=>a+b,0)}</b><span>gespielte Runden</span></div>
+    <div class="stat"><b>${P.answered ? Math.round(P.solved/P.answered*100) : 0} %</b><span>Trefferquote gesamt</span></div></div></section>`;
+  $("app").innerHTML = h;
+  $("app").querySelectorAll("[data-play]").forEach(b => b.onclick = () => start(+b.dataset.play));
+  window.scrollTo(0,0);
+}
+
+/* ---------- Runde ---------- */
+let G = null;   // {stage, qs[], i, res[], picked, answered}
+/* Formelzeichen mit Index sauber setzen: R1 → R mit tiefgestellter 1 (nur im Text, nicht in Bildern) */
+function idx(s){ return typeof s==="string" ? s.replace(/(<[^>]*>)|\b([RIUP])(\d)\b/g, (m,tag,a,b)=> tag ? tag : `${a}<sub>${b}</sub>`) : s; }
+function indexed(q){ q.q = idx(q.q); q.given = idx(q.given); q.expl = idx(q.expl); if(q.steps) q.steps = q.steps.map(idx); if(q.opts) q.opts = q.opts.map(o=>[idx(o[0]),o[1]]); if(q.traps) q.traps = q.traps.map(t=>Object.assign({},t,{m:idx(t.m)})); return q; }
+function makeRound(i){
+  /* Keine Frage zweimal pro Runde: Schlüssel = Fragetext + Bild. Aufgabenarten werden reihum verwendet;
+     kann eine Art keine neue Frage mehr liefern, kommt eine andere an die Reihe. */
+  const pool = STAGES[i].pool, seen = new Set(), out = [], cnt = pool.map(()=>0);
+  const tryGen = k => { for(let t=0;t<30;t++){ const q = pool[k](); if(!seen.has(qKey(q))) return q; } return null; };
+  let last = -1;
+  while(out.length<ROUND){
+    const cand = shuffle(pool.map((_,k)=>k)).sort((a,b)=>cnt[a]-cnt[b]);
+    let q = null, k = -1;
+    for(const c of cand){ if(c===last && cand.length>1) continue; q = tryGen(c); if(q){ k = c; break; } }
+    if(!q) for(const c of cand){ q = tryGen(c); if(q){ k = c; break; } }
+    if(!q){ k = cand[0]; q = pool[k](); }
+    seen.add(qKey(q)); cnt[k]++; last = k; q.gen = pool[k].name; if(q.kind==="mc") q.opts = shuffle(q.opts); out.push(indexed(q));
+  }
+  return out;
+}
+function qKey(q){ return (String(q.q).replace(/<[^>]+>/g,"")+"|"+(q.fig||"")).replace(/\s+/g," ").trim(); }
+function start(i){
+  if(!unlocked(i)) return;
+  G = {stage:i, qs:makeRound(i), i:0, res:[], given:[], picked:null, answered:false};
+  play();
+}
+function dots(){
+  return `<div class="dots" aria-label="Fortschritt in der Runde">` + G.qs.map((_,k)=>{
+    const c = k<G.res.length ? (G.res[k]?"r":"w") : k===G.i ? "now" : "";
+    return `<span class="dot ${c}">${k<G.res.length?(G.res[k]?"✓":"✗"):k+1}</span>`; }).join("") + `</div>`;
+}
+function play(){
+  head();
+  const q = G.qs[G.i], s = STAGES[G.stage];
+  let h = `<section class="card"><div class="playhead"><div><div class="eyebrow">Stufe ${G.stage+1} · ${s.name}</div><b>Aufgabe ${G.i+1} von ${ROUND}</b></div>${dots()}</div>
+    <div class="bar" style="margin-top:10px"><i style="width:${G.i/ROUND*100}%"></i></div></section>
+    <section class="card" id="qcard"><span class="ctx">${esc(q.ctx)}</span>
+    <div class="qtext">${q.q}</div>`;
+  if(q.given) h += `<div class="given">${q.given}</div>`;
+  if(q.fig) h += `<div class="fig">${q.fig}</div>`;
+  if(q.kind==="num"){
+    h += `<form class="answer" id="fAns" autocomplete="off"><label for="inp" class="muted" style="width:100%;font-size:.9rem">Ihr Resultat</label>
+      <input id="inp" inputmode="decimal" enterkeyhint="done" aria-describedby="unitL"> <span class="unit" id="unitL">${esc(q.unit)}</span>
+      <button class="btn primary" type="submit" id="bCheck">Prüfen</button></form><div id="msg" class="warnline" role="status"></div>`;
+  } else {
+    h += `<div class="opts" role="group">` + q.opts.map((o,k)=>`<button class="opt" type="button" data-o="${k}">${o[0]}</button>`).join("") + `</div>
+      <div class="row" style="margin-top:10px"><button class="btn primary" type="button" id="bCheck" disabled>Prüfen</button></div>`;
+  }
+  h += `</section><div id="fbBox" aria-live="polite"></div>
+    <div class="row"><button class="btn small" type="button" id="bQuit">Runde abbrechen</button></div>`;
+  $("app").innerHTML = h;
+  G.picked = null; G.answered = false;
+  if(q.kind==="num"){
+    $("fAns").onsubmit = e => { e.preventDefault(); check(); };
+    setTimeout(()=>{ try{ $("inp").focus({preventScroll:true}); }catch(e){} }, 30);
+  } else {
+    $("app").querySelectorAll("[data-o]").forEach(b => b.onclick = () => {
+      if(G.answered) return; G.picked = +b.dataset.o;
+      $("app").querySelectorAll("[data-o]").forEach(x => x.classList.toggle("sel", x===b));
+      $("bCheck").disabled = false; });
+    $("bCheck").onclick = check;
+  }
+  $("bQuit").onclick = () => { if(G.res.length===0 || confirmTwice($("bQuit"),"Wirklich abbrechen? Nochmals tippen")) home(); };
+}
+function confirmTwice(btn, txt){
+  if(btn.dataset.arm==="1") return true;
+  const old = btn.textContent; btn.dataset.arm = "1"; btn.textContent = txt;
+  setTimeout(()=>{ btn.dataset.arm = ""; btn.textContent = old; }, 4000);
+  return false;
+}
+const PRAISE = ["Richtig!","Genau!","Stimmt!","Sauber gerechnet!","Perfekt!","Bravo!"];
+function check(){
+  if(G.answered) return;
+  const q = G.qs[G.i]; let right, mine = "", diag = "";
+  if(q.kind==="num"){
+    const x = parseNum($("inp").value, q.unit);
+    if(!isFinite(x)){ $("msg").textContent = "Bitte geben Sie eine Zahl ein, z. B. 1,25 (ohne Einheit)."; $("inp").classList.add("shake"); setTimeout(()=>$("inp").classList.remove("shake"),600); return; }
+    right = isRight(x, q); mine = nf(x,6)+" "+q.unit; if(!right) diag = diagnose(x, q);
+    $("inp").disabled = true; $("bCheck").disabled = true; $("msg").textContent = "";
+  } else {
+    if(G.picked===null) return;
+    right = q.opts[G.picked][1]; mine = q.opts[G.picked][0];
+    $("app").querySelectorAll("[data-o]").forEach((b,k) => { b.disabled = true; if(q.opts[k][1]) b.classList.add("right"); else if(k===G.picked) b.classList.add("wrong"); });
+    $("bCheck").disabled = true;
+  }
+  G.answered = true; G.res.push(right); G.given.push(mine);
+  let rec = false;
+  P.answered++; if(right){ P.solved++; P.streak++; if(P.streak>P.streakBest){ P.streakBest = P.streak; rec = true; } } else P.streak = 0;
+  save(); head();
+  const sol = q.kind==="num" ? `<b>${show(q.ok,q.unit)} ${esc(q.unit)}</b>` : "";
+  let f = `<div class="fb ${right?"r":"w"}">`;
+  if(right){
+    f += `<h3>✓ ${pick(PRAISE)}</h3>${P.streak>=3?`<p>⚡ ${P.streak} richtige Antworten in Folge${rec?" – neuer Rekord!":""}</p>`:""}`;
+    if(q.kind==="num") f += `<p>Lösung: ${sol}</p>`;
+    else if(q.expl) f += `<p>${q.expl}</p>`;
+  } else {
+    f += `<h3>Noch nicht ganz.</h3>`;
+    if(q.kind==="num") f += `<p>Ihre Antwort: ${esc(mine)} · richtig ist ${sol}</p>`;
+    if(diag) f += `<p class="diag">${diag}</p>`;
+    if(q.kind==="mc") f += `<p>Richtig ist: <b>${q.opts.find(o=>o[1])[0]}</b></p>`;
+    if(q.kind==="mc" && q.expl) f += `<div class="way"><div class="lbl">Erklärung</div><p style="margin:2px 0">${q.expl}</p></div>`;
+    f += `<p class="muted">Kein Problem – genau so lernt man. Schauen Sie den Lösungsweg an.</p>`;
+  }
+  if(q.steps && (!right || q.kind==="num")) f += `<div class="way"><div class="lbl">Lösungsweg</div>` + q.steps.map((s,k)=>`<div class="${k===q.steps.length-1?"res":""}">${s}</div>`).join("") + `</div>`;
+  f += `<div class="row" style="margin-top:12px"><button class="btn primary" type="button" id="bNext">${G.i+1<ROUND?"Weiter":"Zur Auswertung"}</button></div></div>`;
+  $("fbBox").innerHTML = f;
+  const dEl = document.querySelector(".dots"); if(dEl) dEl.outerHTML = dots();
+  $("bNext").onclick = next;
+  setTimeout(()=>{ try{ $("bNext").focus({preventScroll:true}); $("fbBox").scrollIntoView({behavior:"smooth",block:"nearest"}); }catch(e){} }, 30);
+}
+function next(){ G.i++; if(G.i<ROUND) play(); else finish(); }
+
+/* ---------- Auswertung ---------- */
+function finish(){
+  const i = G.stage, n = G.res.filter(Boolean).length, pct = n/ROUND, need = Math.ceil(ROUND*PASS);
+  const firstPass = pct>=PASS && !P.passed[i], newBest = pct>P.best[i];
+  P.rounds[i]++; if(newBest) P.best[i] = pct; if(pct>=PASS) P.passed[i] = true; save(); head();
+  let msg;
+  if(pct===1) msg = "Alles richtig – hervorragend!";
+  else if(pct>=PASS) msg = "Stufe bestanden. Stark!";
+  else if(n>=need-2) msg = `Knapp! Noch ${need-n} richtige mehr, dann ist die Stufe geschafft.`;
+  else msg = `Sie haben ${n} Aufgaben richtig. Schauen Sie die Lösungswege unten an und versuchen Sie es nochmals – mit neuen Zahlen.`;
+  let h = `<section class="card"><div class="eyebrow">Stufe ${i+1} · ${STAGES[i].name} · Auswertung</div>
+    <div class="row" style="gap:18px;margin:8px 0">${badge(i, P.passed[i]?"done":"open")}<div><div class="big">${n} / ${ROUND}</div><div class="muted">${Math.round(pct*100)} % richtig${newBest&&P.rounds[i]>1?" · neuer persönlicher Rekord!":""}</div></div></div>
+    <p><b>${msg}</b></p>
+    <div class="bar${pct>=PASS?" ok":""}"><i style="width:${pct*100}%"></i><span class="mark" style="left:80%"></span></div>
+    <p class="muted" style="font-size:.88rem">Die Linie zeigt die Aufstiegsgrenze von 80 %.</p>
+    <div class="row" style="margin-top:10px">
+      <button class="btn ${pct>=PASS&&i<3?"":"primary"}" type="button" id="bAgain">Nochmals (neue Zahlen)</button>
+      ${i<3 && P.passed[i] ? `<button class="btn primary" type="button" id="bNextStage">Weiter zu «${STAGES[i+1].name}»</button>` : ""}
+      <button class="btn" type="button" id="bHome">Zur Übersicht</button></div></section>
+    <section class="card"><h3>Ihre Runde im Überblick</h3><ul class="review">` +
+    G.qs.map((q,k)=>`<li><details><summary><span class="m ${G.res[k]?"r":"w"}">${G.res[k]?"✓":"✗"}</span><span>${k+1}. ${q.q.replace(/<[^>]+>/g,"")}</span></summary>
+      <div class="way"><div class="lbl">Ihre Antwort</div><div>${esc(String(G.given[k]).replace(/<[^>]+>/g,""))}</div>
+      <div class="lbl">Lösung</div>${q.kind==="num"?`<div class="res">${show(q.ok,q.unit)} ${esc(q.unit)}</div>`:`<div class="res">${q.opts.find(o=>o[1])[0]}</div>`}
+      ${(q.steps||[]).map(s=>`<div>${s}</div>`).join("")}</div></details></li>`).join("") + `</ul></section>`;
+  $("app").innerHTML = h; window.scrollTo(0,0);
+  $("bAgain").onclick = () => start(i);
+  $("bHome").onclick = home;
+  if($("bNextStage")) $("bNextStage").onclick = () => start(i+1);
+  if(firstPass) promote(i);
+}
+function promote(i){
+  const last = i===3;
+  openDlg(`<div class="up">${badge(i,"done")}<h2>${last?"Sie sind Meister Stromerlike!":"Aufstieg!"}</h2>
+    <p>${last?"Sie haben alle vier Stufen geschafft. Spielen Sie weiter, um Ihre Rekorde zu verbessern.":`Stufe «${STAGES[i].name}» geschafft. Neu offen: <b>${STAGES[i+1].name}</b>.`}</p>
+    <div class="row" style="justify-content:center;margin-top:12px">${last?"":`<button class="btn primary" type="button" id="dNext">${STAGES[i+1].name} starten</button>`}<button class="btn" type="button" id="dClose">Schliessen</button></div></div>`);
+  $("dClose").onclick = closeDlg; if($("dNext")) $("dNext").onclick = () => { closeDlg(); start(i+1); };
+  sparks();
+}
+function sparks(){
+  if(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const cols = ["#6741d9","#22884f","#f2c230","#2f6fe0","#c9372c"];
+  for(let k=0;k<40;k++){ const s = document.createElement("i"); s.className = "spark";
+    s.style.left = Math.random()*100+"vw"; s.style.top = (Math.random()*20-5)+"vh"; s.style.background = cols[k%cols.length];
+    s.style.animationDelay = Math.random()*.4+"s"; document.body.appendChild(s); setTimeout(()=>s.remove(), 2200); }
+}
+
+/* ---------- Dialoge ---------- */
+function openDlg(html){ $("dlg").innerHTML = html; $("ov").hidden = false; }
+function closeDlg(){ $("ov").hidden = true; }
+$("ov").onclick = e => { if(e.target===$("ov")) closeDlg(); };
+document.addEventListener("keydown", e => { if(e.key==="Escape" && !$("ov").hidden) closeDlg(); });
+$("bFormeln").onclick = () => { openDlg(`<h2>Formeln und Umrechnungen</h2>${idx(FORMELN)}
+  <p class="muted" style="margin-top:10px">Eingabe: Dezimalkomma oder Punkt, ohne Einheit. Rundungen auf dem Rechenweg werden akzeptiert (± 1 %).</p>
+  <div class="row" style="margin-top:10px"><button class="btn primary" type="button" id="dClose">Schliessen</button></div>`); $("dClose").onclick = closeDlg; };
+$("bReset").onclick = () => {
+  if(!confirmTwice($("bReset"),"Wirklich alles löschen? Nochmals tippen")) return;
+  P = blank(); save(); $("bReset").dataset.arm = ""; $("bReset").textContent = "Fortschritt zurücksetzen"; home();
+};
+
+/* ---------- Start ---------- */
+load(); home();
+/* Handy: Schrift in Bildern nie kleiner als ca. 9,3 px (sonst auf 10,5 px vergrössert). Reicht die Breite nicht, bleibt das Bild gross und lässt sich seitlich verschieben. */
+function fitFigs(){ document.querySelectorAll(".fig svg").forEach(svg => { const fig = svg.closest(".fig"), vb = svg.viewBox.baseVal; if(!vb || !vb.width) return;
+    let f = 99; svg.querySelectorAll("text").forEach(t => { if(t.textContent.trim()) f = Math.min(f, parseFloat(getComputedStyle(t).fontSize)||99); }); if(f>90) return;
+    const need = Math.ceil(vb.width*10.5/f), wide = vb.width*9.3/f > fig.clientWidth; svg.style.minWidth = wide ? need+"px" : "";
+    const nx = fig.nextElementSibling, has = nx && nx.classList.contains("figHint");
+    if(wide && !has) fig.insertAdjacentHTML("afterend", `<div class="figHint">↔ Bild seitlich verschieben</div>`); if(!wide && has) nx.remove(); }); }
+{ let pend = false; const run = () => { if(pend) return; pend = true; requestAnimationFrame(() => { pend = false; fitFigs(); }); };
+  new MutationObserver(run).observe(document.body, {childList:true, subtree:true}); addEventListener("resize", run); addEventListener("load", run); }
+window.__SPIEL = Object.assign({STAGES, isRight, diagnose, parseNum, show, get P(){return P;}, set P(v){P=v;}, get G(){return G;}, start, home, save}, typeof TESTHOOK==="object" ? TESTHOOK : {});
+</script>
+</body>
+</html>
