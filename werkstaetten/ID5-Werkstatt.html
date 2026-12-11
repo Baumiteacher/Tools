@@ -856,6 +856,122 @@ const samePair=(D,x,y)=>{ const a=canon(D,x[0]), b=canon(D,x[1]), c=canon(D,y[0]
 const wl = (s,w) => s.wires[w] || (s.wires[w]=[]);
 const wiresOk=(w,s)=>{ const D=WIRE[w], W=wl(s,w); return D.sol.every(x=>W.some(c=>samePair(D,c,x)&&(D.auto||c[2]===x[2]))) && W.length===D.sol.length; };
 function wCol(D,c){ if(!D.auto) return D.cols[c[2]].c; const A=D.nodes[c[0]], B=D.nodes[c[1]]; return A.c||B.c||D.defc||"#22324f"; }
+/* ---------- Leitungsführung (Paul, 11.12.2026): rechtwinklig, um fremde Klemmen und Symbole herum ----------
+   Raster 10 px. «Tinte» = Linien, Symbole und Texte aus deco (direkt aus dem SVG gelesen) und dunkle Pixel des Hintergrundbildes.
+   Kosten: Schritt 1, Knick 6, Tinte 60, fremde Klemme 400, parallel auf einer anderen Leitung 40, Kreuzung 3.
+   Gestrichelte dünne Rahmen (Dosen, Kombinationen) zählen nur als Rand: Leitungen dürfen hinein.
+   Fotos: D.keep = Gerätekörper als Rechtecke (Kosten 300); dann wird das Foto selbst nicht als Tinte gelesen. */
+const WG=10, wImgInk={};
+function wGrid(D){ const nx=Math.floor(D.w/WG)+1, ny=Math.floor(D.h/WG)+1; return {nx,ny}; }
+function wInkDeco(D){
+  if(D._inkDeco) return D._inkDeco;
+  const {nx,ny}=wGrid(D), ink=new Uint8Array(nx*ny);
+  const mark=(x,y,r)=>{ const i0=Math.max(0,Math.floor((x-r)/WG)), i1=Math.min(nx-1,Math.ceil((x+r)/WG)), j0=Math.max(0,Math.floor((y-r)/WG)), j1=Math.min(ny-1,Math.ceil((y+r)/WG));
+    for(let i=i0;i<=i1;i++) for(let j=j0;j<=j1;j++){ const dx=i*WG-x, dy=j*WG-y; if(dx*dx+dy*dy<=r*r) ink[j*nx+i]=1; } };
+  if(D.deco){
+    const host=document.createElement("div"); host.style.cssText="position:absolute;left:-99999px;top:0;width:"+D.w+"px;height:"+D.h+"px;visibility:hidden;pointer-events:none";
+    host.innerHTML=`<svg xmlns="http://www.w3.org/2000/svg" width="${D.w}" height="${D.h}" viewBox="0 0 ${D.w} ${D.h}">${D.deco}</svg>`; document.body.appendChild(host);
+    const svg=host.firstChild;
+    try{
+      svg.querySelectorAll("line,rect,circle,ellipse,polygon,polyline,path,text").forEach(el=>{
+        const cs=getComputedStyle(el), m=el.getCTM(), P=(x,y)=>{ const p=new DOMPoint(x,y).matrixTransform(m); return p; };
+        const bb=el.getBBox(), area=bb.width*bb.height, sw=parseFloat(cs.strokeWidth)||1, hasStroke=cs.stroke&&cs.stroke!=="none";
+        const fill=cs.fill&&cs.fill!=="none"&&parseFloat(cs.fillOpacity||1)>0;
+        if(el.tagName==="text"){ const a=P(bb.x,bb.y), b=P(bb.x+bb.width,bb.y+bb.height);
+          for(let x=Math.min(a.x,b.x);x<=Math.max(a.x,b.x)+WG/2;x+=WG/2) for(let y=Math.min(a.y,b.y);y<=Math.max(a.y,b.y)+WG/2;y+=WG/2) mark(Math.min(x,Math.max(a.x,b.x)),Math.min(y,Math.max(a.y,b.y)),4);
+          return; }
+        const dashed=cs.strokeDasharray&&cs.strokeDasharray!=="none";
+        const container=(dashed&&sw<2.5)||area>40000;   /* Rahmen: nur der Rand ist Tinte */
+        if(fill&&!container&&el.isPointInFill){ const a=P(bb.x,bb.y), b=P(bb.x+bb.width,bb.y+bb.height), inv=m.inverse();
+          for(let i=Math.max(0,Math.floor(Math.min(a.x,b.x)/WG));i<=Math.min(nx-1,Math.ceil(Math.max(a.x,b.x)/WG));i++)
+            for(let j=Math.max(0,Math.floor(Math.min(a.y,b.y)/WG));j<=Math.min(ny-1,Math.ceil(Math.max(a.y,b.y)/WG));j++){ const q=new DOMPoint(i*WG,j*WG).matrixTransform(inv); if(el.isPointInFill(q)) ink[j*nx+i]=1; } }
+        if((hasStroke||!fill)&&el.getTotalLength){ const L=el.getTotalLength(); for(let t=0;t<=L;t+=3){ const q=el.getPointAtLength(t), p=P(q.x,q.y); mark(p.x,p.y,Math.max(sw/2,1)+4); } }
+      });
+    }catch(e){}
+    host.remove();
+  }
+  /* D.keep = [[x,y,b,h],…]: Gerätekörper auf Fotos (Leitungen sollen darum herum führen) */
+  (D.keep||[]).forEach(r=>{ for(let i=Math.max(0,Math.ceil(r[0]/WG));i<=Math.min(nx-1,Math.floor((r[0]+r[2])/WG));i++) for(let j=Math.max(0,Math.ceil(r[1]/WG));j<=Math.min(ny-1,Math.floor((r[1]+r[3])/WG));j++) ink[j*nx+i]=2; });
+  return (D._inkDeco=ink);
+}
+/* Hintergrundbild: dunkle Pixel als Tinte (asynchron; danach wird neu gezeichnet) */
+function wInkImg(D){
+  const src=D.img&&APP.img[D.img]; if(!src||D.img==="blank") return null;
+  const key=D.img+"|"+D.w+"|"+D.h, have=wImgInk[key];
+  if(have!==undefined) return have;
+  wImgInk[key]=null;
+  const im=new Image(); im.onload=()=>{ try{
+      const {nx,ny}=wGrid(D), cv=document.createElement("canvas"); cv.width=D.w; cv.height=D.h; const cx=cv.getContext("2d"); cx.drawImage(im,0,0,D.w,D.h);
+      const px=cx.getImageData(0,0,D.w,D.h).data, ink=new Uint8Array(nx*ny), R=4;
+      for(let i=0;i<nx;i++) for(let j=0;j<ny;j++){ let hit=0; const x0=i*WG, y0=j*WG;
+        for(let dx=-R;dx<=R&&!hit;dx+=2) for(let dy=-R;dy<=R&&!hit;dy+=2){ const x=x0+dx, y=y0+dy; if(x<0||y<0||x>=D.w||y>=D.h) continue; const o=(y*D.w+x)*4; if(px[o+3]>100&&(px[o]+px[o+1]+px[o+2])<420) hit=1; }
+        ink[j*nx+i]=hit; }
+      wImgInk[key]=ink; Object.values(WIRE).forEach(x=>{ x._rc=null; }); render();
+    }catch(e){ wImgInk[key]=false; } };
+  im.src=src; return null;
+}
+function wHeapPush(h,e){ h.push(e); let i=h.length-1; while(i>0){ const p=(i-1)>>1; if(h[p][0]<=h[i][0]) break; [h[p],h[i]]=[h[i],h[p]]; i=p; } }
+function wHeapPop(h){ const t=h[0], l=h.pop(); if(h.length){ h[0]=l; let i=0; for(;;){ const a=2*i+1, b=a+1; let m=i; if(a<h.length&&h[a][0]<h[m][0]) m=a; if(b<h.length&&h[b][0]<h[m][0]) m=b; if(m===i) break; [h[m],h[i]]=[h[i],h[m]]; i=m; } } return t; }
+const WDIR=[[1,0],[0,1],[-1,0],[0,-1]];
+function wDirOf(n){ const h=n.h; if(!h) return -1; return Math.abs(h[0])>=Math.abs(h[1]) ? (h[0]>=0?0:2) : (h[1]>=0?1:3); }
+/* eine Leitung von Klemme a nach b; occ = von früheren Leitungen belegte Rasterpunkte (Bit 1 waagrecht, Bit 2 senkrecht) */
+function wAstar(D,a,b,occ){
+  const {nx,ny}=wGrid(D), A=D.nodes[a], B=D.nodes[b], deco=wInkDeco(D), img=D.keep?null:wInkImg(D), R=(D.r||9)+10;
+  const free=(x,y)=>{ const d1=(x-A.x)**2+(y-A.y)**2, d2=(x-B.x)**2+(y-B.y)**2; return d1<=24*24||d2<=24*24; };
+  const block=new Uint8Array(nx*ny);
+  Object.keys(D.nodes).forEach(k=>{ if(k===a||k===b) return; const n=D.nodes[k];
+    for(let i=Math.max(0,Math.floor((n.x-R)/WG));i<=Math.min(nx-1,Math.ceil((n.x+R)/WG));i++) for(let j=Math.max(0,Math.floor((n.y-R)/WG));j<=Math.min(ny-1,Math.ceil((n.y+R)/WG));j++)
+      if((i*WG-n.x)**2+(j*WG-n.y)**2<=R*R) block[j*nx+i]=1; });
+  const stub=(n,d)=>{ if(d<0) return [Math.round(n.x/WG),Math.round(n.y/WG)]; const s=WDIR[d]; let gx=Math.round((n.x+s[0]*20)/WG), gy=Math.round((n.y+s[1]*20)/WG);
+    gx=Math.max(0,Math.min(nx-1,gx)); gy=Math.max(0,Math.min(ny-1,gy)); return [gx,gy]; };
+  const dA=wDirOf(A), dB=wDirOf(B), s0=stub(A,dA), t0=stub(B,dB);
+  const cost=(i,j,dir)=>{ const k=j*nx+i, x=i*WG, y=j*WG; let c=1;
+    if(free(x,y)&&!block[k]) return c;   /* an der eigenen Klemme: frei (fremde Klemmen bleiben gesperrt) */
+    if(deco[k]===2) c+=300; else if(deco[k]||(img&&img[k])) c+=60; if(block[k]) c+=400;
+    const o=occ[k]; if(o){ const horiz=dir===0||dir===2; if(horiz?(o&1):(o&2)) c+=40; else c+=3; }
+    return c; };
+  const N=nx*ny, best=new Float64Array(N*4).fill(Infinity), prev=new Int32Array(N*4).fill(-1), heap=[];
+  const st=(s0[1]*nx+s0[0])*4+(dA<0?0:dA); best[st]=0; wHeapPush(heap,[0,st]);
+  if(dA<0) for(let d=1;d<4;d++){ const s=(s0[1]*nx+s0[0])*4+d; best[s]=0; wHeapPush(heap,[0,s]); }
+  const goal=t0[1]*nx+t0[0], hx=t0[0], hy=t0[1]; let end=-1;
+  while(heap.length){ const [f,s]=wHeapPop(heap), cell=s>>2, dir=s&3, g=best[s];
+    if(f-(Math.abs((cell%nx)-hx)+Math.abs(Math.floor(cell/nx)-hy))>g+1e-9) continue;
+    if(cell===goal){ end=s; break; }
+    const ci=cell%nx, cj=Math.floor(cell/nx);
+    for(let nd=0;nd<4;nd++){ if(((nd+2)&3)===dir) continue; const ni=ci+WDIR[nd][0], nj=cj+WDIR[nd][1]; if(ni<0||nj<0||ni>=nx||nj>=ny) continue;
+      let c=cost(ni,nj,nd)+(nd!==dir?6:0); const ncell=nj*nx+ni; if(ncell===goal&&dB>=0&&nd!==((dB+2)&3)) c+=6;
+      const ns=ncell*4+nd, ng=g+c; if(ng<best[ns]){ best[ns]=ng; prev[ns]=s; wHeapPush(heap,[ng+Math.abs(ni-hx)+Math.abs(nj-hy),ns]); } } }
+  const pts=[]; let s=end; while(s>=0){ const cell=s>>2; pts.push([(cell%nx)*WG,Math.floor(cell/nx)*WG,s&3]); s=prev[s]; } pts.reverse();
+  if(end<0) return null;
+  for(let i=1;i<pts.length;i++){ const k=Math.floor(pts[i][1]/WG)*nx+Math.floor(pts[i][0]/WG); occ[k]|=(pts[i][2]===0||pts[i][2]===2)?1:2; }
+  /* Klemme → Stummel → Raster … Raster → Stummel → Klemme */
+  const P=[[A.x,A.y]], first=pts[0], last=pts[pts.length-1];
+  if(dA===0||dA===2) P.push([first[0],A.y]); else P.push([A.x,first[1]]);
+  pts.forEach(p=>P.push([p[0],p[1]]));
+  if(dB===0||dB===2) P.push([last[0],B.y]); else P.push([B.x,last[1]]);
+  P.push([B.x,B.y]);
+  return P;
+}
+/* Punkte → Pfad mit leicht gerundeten Ecken */
+function wPathOf(P){
+  const Q=[]; P.forEach(p=>{ const l=Q[Q.length-1]; if(l&&Math.abs(l[0]-p[0])<0.5&&Math.abs(l[1]-p[1])<0.5) return; Q.push(p); });
+  for(let i=Q.length-2;i>0;i--){ const a=Q[i-1], b=Q[i], c=Q[i+1]; if((Math.abs(a[0]-b[0])<0.5&&Math.abs(b[0]-c[0])<0.5)||(Math.abs(a[1]-b[1])<0.5&&Math.abs(b[1]-c[1])<0.5)) Q.splice(i,1); }
+  let d=`M${Q[0][0]} ${Q[0][1]}`;
+  for(let i=1;i<Q.length;i++){ const b=Q[i];
+    if(i<Q.length-1){ const a=Q[i-1], c=Q[i+1], l1=Math.hypot(b[0]-a[0],b[1]-a[1]), l2=Math.hypot(c[0]-b[0],c[1]-b[1]), r=Math.min(6,l1/2,l2/2);
+      if(r>0.5){ const p1=[b[0]-(b[0]-a[0])/l1*r, b[1]-(b[1]-a[1])/l1*r], p2=[b[0]+(c[0]-b[0])/l2*r, b[1]+(c[1]-b[1])/l2*r]; d+=` L${p1[0].toFixed(1)} ${p1[1].toFixed(1)} Q${b[0]} ${b[1]} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`; continue; } }
+    d+=` L${b[0]} ${b[1]}`; }
+  return d;
+}
+/* alle Leitungen einer Darstellung nacheinander führen (Ergebnis zwischengespeichert) */
+function wRoutes(D,pairs){
+  if(D.curve) return pairs.map(p=>wRoute(D,p[0],p[1]));
+  const key=pairs.map(p=>p[0]+"|"+p[1]).join(","); D._rc=D._rc||{}; if(D._rc[key]) return D._rc[key];
+  const {nx,ny}=wGrid(D), occ=new Uint8Array(nx*ny);
+  const res=pairs.map(p=>{ const r=D.routes&&(D.routes[p[0]+"|"+p[1]]||D.routes[p[1]+"|"+p[0]]); if(r) return r;
+    const P=wAstar(D,p[0],p[1],occ); return P?wPathOf(P):wRoute(D,p[0],p[1]); });
+  return (D._rc[key]=res);
+}
 function wRoute(D,a,b){
   const r=D.routes&&(D.routes[a+"|"+b]||D.routes[b+"|"+a]); if(r) return r;
   const A=D.nodes[a], B=D.nodes[b];
@@ -873,8 +989,9 @@ function hitR(D,id,R){
 function wireHtml(b,s,marks,sol){
   const w=b.w, D=WIRE[w], W=wl(s,w), pen=D.auto?null:(wPen[w]||Object.keys(D.cols)[0]), R=D.r||9;
   let v=`<image href="${APP.img[D.img]}" x="0" y="0" width="${D.w}" height="${D.h}"/>`+(D.deco||"");
-  if(sol) D.sol.forEach(c=>{ v+=`<path d="${wRoute(D,c[0],c[5]||c[1])}" fill="none" stroke="#6741d9" stroke-width="3" stroke-dasharray="4 7" style="pointer-events:none"/>`; });
-  W.forEach((c,i)=>{ const d=wRoute(D,c[0],c[1]), ok=D.sol.some(x=>samePair(D,x,c)&&(D.auto||x[2]===c[2])), col=wCol(D,c);
+  if(sol){ const SR=wRoutes(D,D.sol.map(c=>[c[0],c[5]||c[1]])); D.sol.forEach((c,i)=>{ v+=`<path d="${SR[i]}" fill="none" stroke="#6741d9" stroke-width="3" stroke-dasharray="4 7" style="pointer-events:none"/>`; }); }
+  const WR=wRoutes(D,W.map(c=>[c[0],c[1]]));
+  W.forEach((c,i)=>{ const d=WR[i], ok=D.sol.some(x=>samePair(D,x,c)&&(D.auto||x[2]===c[2])), col=wCol(D,c);
     v+=`<g class="wcab" data-wcab="${w}:${i}" data-ok="${marks&&!D.judge?(ok?1:0):""}" tabindex="0" role="button" aria-label="${esc(D.nodes[c[0]].name)} – ${esc(D.nodes[c[1]].name)}: antippen entfernt"><path d="${d}" class="hitp"/><path d="${d}" fill="none" stroke="#ffffff" stroke-width="${(D.lw||5)+3}" stroke-linecap="round" style="pointer-events:none"/><path d="${d}" class="wl" fill="none" stroke="${col}" stroke-width="${D.lw||5}" stroke-linecap="round"/></g>`; });
   if(b.overlay) v+=b.overlay(s,sol);
   Object.keys(D.nodes).forEach(id=>{ const n=D.nodes[id], on=wPick&&wPick.w===w&&wPick.id===id;
